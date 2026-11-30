@@ -1120,6 +1120,23 @@ function renderInformation(){
     '</details>'+
 
     '<details class="info-section-card">'+
+      '<summary><span>Sistema de turno y acciones</span><small>Reglas de rondas, barreras y dominios</small></summary>'+
+      '<div class="info-section-body info-rules">'+
+        '<h4>Recursos por turno</h4>'+
+        '<p><b>1 movimiento gratuito:</b> solo desplazarse según Velocidad. <b>2 acciones generales:</b> atacar físicamente o con técnica, correr para moverse otra vez, crear barrera, fintar, activar técnica o expandir dominio.</p>'+
+        '<p><b>1 acción adicional:</b> analizar al enemigo usando Inteligencia, advertir o hablar con compañeros, o crear un velo con tirada de Barreras.</p>'+
+        '<p><b>1 reacción por ronda:</b> se puede usar fuera del turno propio para interponerse, impedir que un rival escape o responder a un dominio con un choque. No permite ataques extra en tu turno ni esquivar dos veces. Se recupera al iniciar una ronda nueva.</p>'+
+        '<h4>Barreras y velos</h4>'+
+        '<p><b>Crear barrera (acción general):</b> tirar d20 + Barreras. El resultado determina su resistencia: se rompe si otro ataque o tirada supera ese resultado. Mantenerla requiere Energía Maldita igual a la mitad del resultado de la tirada. Tiene 20 pies como tamaño de referencia; un mejor resultado permite especificar tamaños mayores o menores (ejemplo: 30 para una grande o de 6 pies). El GM determina el alcance preciso.</p>'+
+        '<p><b>Crear velo (acción adicional):</b> usa la misma tirada y mecánica de Barreras, para ocultar desde el exterior lo que ocurre dentro; el resultado determina su alcance. El costo de mantenimiento queda registrado, pero debe gestionarlo el GM según el tiempo que se sostenga.</p>'+
+        '<h4>Fintas y dominios</h4>'+
+        '<p><b>Finta (acción general):</b> otorga ventaja en el siguiente ataque físico. <b>Expansión de dominio (acción general):</b> d20 + Barreras define la resistencia del dominio. Se rompe cuando un ataque o barrera supera esa tirada.</p>'+
+        '<p><b>Choque de dominio (reacción):</b> se contraponen las tiradas de activación de Barreras. Gana el resultado mayor; si la energía del perdedor alcanza, puede mantener interferencia. Mientras hay interferencia ambos dominios conservan sus efectos, pero ninguno tiene golpe seguro.</p>'+
+        '<p>En la ronda siguiente se pueden repetir los choques; quien perdió inicialmente tira con desventaja. Un participante gana si el rival se queda sin Energía Maldita o si gana dos tiradas consecutivas. En un choque de tres o más dominios, puede producirse empate y una anomalía externa que destruya todas las barreras sin ganador; el GM resuelve esa situación.</p>'+
+      '</div>'+
+    '</details>'+
+
+    '<details class="info-section-card">'+
       '<summary><span>Sistema de combate</span><small>Versión Beta</small></summary>'+
       '<div class="info-section-body info-rules">'+
         '<p class="info-lead">Reglas actuales de combate de JJK New World. Los puntos que todavía no están cerrados aparecen marcados como provisionales o pendientes de balance.</p>'+
@@ -4096,6 +4113,9 @@ async function rollTechniqueAttack(campaignId,charId,index){
     if(!state){toast('No hay estado de combate cargado para este personaje.');return}
     if(Number(state.ce_current)<cost){toast('No tenés suficiente Energía Maldita para usar '+action.name+'.');return}
   }
+  const {error:turnError}=await sb.rpc('combat_take_turn_action',{p_campaign:campaignId,p_character:charId,p_kind:'tecnica'});
+  if(turnError){toast('Acción no disponible: '+turnError.message);return}
+  await refreshCombatTurnPanel(campaignId,charId);
 
   if(noRoll){
     if(cost>0&&!(await chargeTechniqueCost(campaignId,charId,index)))return;

@@ -1127,8 +1127,17 @@ function renderInformation(){
         '<p><b>1 acción adicional:</b> analizar al enemigo usando Inteligencia, advertir o hablar con compañeros, o crear un velo con tirada de Barreras.</p>'+
         '<p><b>1 reacción por ronda:</b> se puede usar fuera del turno propio para interponerse, impedir que un rival escape o responder a un dominio con un choque. No permite ataques extra en tu turno ni esquivar dos veces. Se recupera al iniciar una ronda nueva.</p>'+
         '<h4>Barreras y velos</h4>'+
-        '<p><b>Crear barrera (acción general):</b> tirar d20 + Barreras. El resultado determina su resistencia: se rompe si otro ataque o tirada supera ese resultado. Mantenerla requiere Energía Maldita igual a la mitad del resultado de la tirada. Tiene 20 pies como tamaño de referencia; un mejor resultado permite especificar tamaños mayores o menores (ejemplo: 30 para una grande o de 6 pies). El GM determina el alcance preciso.</p>'+
-        '<p><b>Crear velo (acción adicional):</b> usa la misma tirada y mecánica de Barreras, para ocultar desde el exterior lo que ocurre dentro; el resultado determina su alcance. El costo de mantenimiento queda registrado, pero debe gestionarlo el GM según el tiempo que se sostenga.</p>'+
+        '<p><b>Crear barrera (acción general):</b> tirá d20 + Barreras. Un lado resiste el resultado completo y el otro lado la mitad; si agregás una condición, el lado más débil se divide otra vez por dos. Mantenerla cuesta la mitad del resultado en EM <b>por ronda</b>, empezando en la siguiente ronda. La referencia es 20 pies y el GM define ajustes al tamaño según la tirada.</p>'+
+        '<p><b>Crear velo (acción adicional):</b> emplea la misma tirada, dos lados y mantenimiento de Barreras, para ocultar desde el exterior lo que ocurre dentro. El resultado determina el alcance; el GM decide su tamaño preciso.</p>'+
+        '<h4>Reglas adicionales de barreras</h4>'+
+        '<p><b>Barrera como reacción:</b> se crea fuera del propio turno. Si el personaje no tiene técnica, puede usar barreras normales. Con técnica solo puede crear <b>barreras pequeñas</b>, hasta <b>3 por combate</b>, tirando Barreras con <b>desventaja</b>. El GM confirma si el personaje posee técnica. El contador de 3 no se recarga al pasar de ronda.</p>'+
+        '<p>Si no hay EM suficiente al comenzar una ronda para pagar el mantenimiento de una barrera, deja de estar activa automáticamente. El propietario o el GM pueden finalizarla antes para evitar el siguiente gasto.</p>'+
+        '<h4>Bloqueo / Tanqueo</h4>'+
+        '<p>Como alternativa a esquivar, tirás <b>1d20 + Durabilidad</b>. El resultado se resta del siguiente daño recibido. En el panel de combate se registra como una reacción fuera del turno.</p>'+
+        '<h4>Recuperaciones</h4>'+
+        '<p><b>Recuperar EM:</b> gastás una acción general para recuperar 10 EM inmediatamente, o una acción adicional para recuperar 5 EM. <b>Recuperar Resistencia:</b> gastás una acción general para tomar un respiro y recuperar 15 Resistencia. Ningún recurso puede superar su máximo.</p>'+
+        '<h4>Reforzamiento de EM en ataques</h4>'+
+        '<p>Como acción general, lanzás <b>1d20 + Fuerza + Control EM</b>. El total de la tirada es el <b>daño</b> del ataque, y cuesta <b>la mitad del resultado en EM</b>. Ejemplo: Fuerza 4 + Control EM 4 = 1d20+8; resultado 20 significa 20 de daño y cuesta 10 EM. Se registra el resultado; el GM aplica el daño al objetivo.</p>'+
         '<h4>Fintas y dominios</h4>'+
         '<p><b>Finta (acción general):</b> otorga ventaja en el siguiente ataque físico. <b>Expansión de dominio (acción general):</b> d20 + Barreras define la resistencia del dominio. Se rompe cuando un ataque o barrera supera esa tirada.</p>'+
         '<p><b>Choque de dominio (reacción):</b> se contraponen las tiradas de activación de Barreras. Gana el resultado mayor; si la energía del perdedor alcanza, puede mantener interferencia. Mientras hay interferencia ambos dominios conservan sus efectos, pero ninguno tiene golpe seguro.</p>'+
@@ -1150,7 +1159,7 @@ function renderInformation(){
         '<details class="info-rule-item"><summary>2. Economía del turno</summary>'+
           '<p>Cada personaje dispone de <b>2 Acciones Principales</b>, <b>Movimiento del turno</b>, <b>Acción Adicional</b> y <b>Reacciones</b> cuando una habilidad, pasiva, técnica o regla las habilite.</p>'+
           '<p>Las dos Acciones Principales pueden combinarse libremente: golpear dos veces, usar una técnica y luego golpear, mover o derribar un objeto y luego atacar, u otras combinaciones permitidas.</p>'+
-          '<p>La Acción Adicional se usa principalmente para comunicación breve e intercambio de información táctica. Cada personaje dispone de <b>1 Reacción por ronda</b>. Puede usarla en cualquier turno, incluso en el propio, si una regla, habilidad o técnica la habilita. Una vez usada, no se recupera hasta que todos los participantes terminen la ronda; no se acumula.</p>'+
+          '<p>La Acción Adicional permite analizar, avisar o recuperar 5 EM. Cada personaje dispone de <b>1 Reacción por ronda</b>, que se usa <b>fuera de su propio turno</b> para defenderse, bloquear, interponerse o responder a un dominio. No permite atacar ni esquivar dos veces en el turno propio. Se recupera al comenzar una nueva ronda y no se acumula.</p>'+
         '</details>'+
 
         '<details class="info-rule-item"><summary>3. Movimiento normal</summary>'+
@@ -1185,6 +1194,7 @@ function renderInformation(){
         '<details class="info-rule-item"><summary>8. Defensas contra ataques físicos</summary>'+
           '<p><b>Agilidad:</b> el defensor intenta esquivar sin abandonar necesariamente el rango. Debe superar la tirada ofensiva. Si falla, recibe el golpe.</p>'+
           '<p><b>Velocidad:</b> el defensor intenta salir físicamente del rango. Debe superar la tirada ofensiva y, si tiene éxito, debe abandonar realmente el cuerpo a cuerpo. Si falla, recibe el golpe.</p>'+
+          '<p><b>Bloqueo / Tanqueo:</b> si decide bloquear en lugar de esquivar, tira 1d20 + Durabilidad y resta ese total del daño del ataque recibido.</p>'+
         '</details>'+
 
         '<details class="info-rule-item"><summary>9. Daño físico</summary>'+

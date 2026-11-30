@@ -4295,12 +4295,18 @@ async function resetCombatReactions(campaignId){
 async function useCombatAwakening(campaignId,characterId,key){
  const ch=allCharacters.find(c=>c.id===characterId);
  const def=awakeningDefinitions.find(d=>d.key===key);
- if(!ch||!def||!(isAdmin||ch.owner_id===currentUser?.id))return;
- const {data,error}=await sb.rpc('use_combat_awakening',{p_campaign:campaignId,p_character:characterId,p_key:key});
+ if(!ch||!def||def.passive||!(isAdmin||ch.owner_id===currentUser?.id))return;
+ const modeEl=document.getElementById('aw-mode-'+characterId+'-'+key);
+ const targetEl=document.getElementById('aw-target-'+characterId);
+ const mode=modeEl?.value||'normal',target=key==='inteligencia'?targetEl?.value:null;
+ const {data,error}=await sb.rpc('use_combat_awakening_mode',{
+  p_campaign:campaignId,p_character:characterId,p_key:key,
+  p_mode:mode,p_target_stat:target||null
+ });
  if(error){toast(error.message);return}
- await loadCombatStates(campaignId);
- toast(def.name+' activado. Quedan '+data.remaining+' cargas.');
- await renderCombatCampaign(campaignId);
+ await refreshCombatTurnPanel(campaignId,characterId);
+ toast(def.name+': declarado antes de tirar. '+data.cost+' '+data.currency+
+  ' · '+data.remaining+' uso(s) restantes. Usá ahora la acción o tirada indicada.');
 }
 async function activateCombatPeculiarity(campaignId,charId){
  const ch=allCharacters.find(c=>c.id===charId);
@@ -4335,13 +4341,49 @@ function combatQuickMenuHtml(campaignId,ch,canRoll){
   }).join(''):'<span class="muted">Sin usos de técnica configurados.</span>';
   const passiveHtml=passives.length?passives.map(p=>'<div class="quick-passive-item"><b>'+esc((p.category?p.category+' — ':'')+(p.name||'Pasiva'))+'</b>'+(p.description?'<div>'+esc(p.description)+'</div>':'')+'</div>').join(''):'<span class="muted">Sin pasivas.</span>';
   const combatState=combatStates.find(st=>st.character_id===ch.id&&st.campaign_id===campaignId);
+  const activePending=combatState?.peculiarity_uses?.awakening_pending||null;
   const awakeningActions=awakenings.length?awakenings.map(p=>{
     const def=awakeningDefinitions.find(d=>d.key===p.awakeningKey||d.name===p.name);
     if(!def)return '';
+    const value=awakeningStatValue(ch,def);
+    const eligible=value>=def.requirement;
     const spent=Number(combatState?.awakening_uses?.[def.key]||0);
     const remaining=Math.max(0,def.charges-spent);
-    return '<div class="quick-passive-item"><button class="combat-technique-btn" type="button" '+(!canRoll||!remaining?'disabled':'onclick="event.stopPropagation();useCombatAwakening(\''+campaignId+'\',\''+ch.id+'\',\''+def.key+'\')"')+'>⚡ '+esc(def.name)+' ('+remaining+'/'+def.charges+')'+(def.cost?' · '+def.cost+' EM':' · Gratis')+'</button><div style="margin-top:6px;font-size:12px;line-height:1.5">'+esc(def.effect)+'</div></div>';
-  }).join(''):'<span class="muted">No hay despertares equipados.</span>';
+    const isPassive=!!def.passive;
+    const isRestriction=Number(ch.peculiarityId)===85;
+    const cost=(isRestriction&&['fuerza','agilidad','velocidad','inteligencia','durabilidad'].includes(def.key))
+      ?(def.key==='durabilidad'?25:def.key==='inteligencia'?15:def.cost)+' RE':def.cost+' EM';
+    let options='';
+    if(def.key==='barreras'){
+      options='<select id="aw-mode-'+ch.id+'-'+def.key+'" aria-label="Efecto de Despertar de Barreras">'+
+        '<option value="ventaja">Ventaja · 1 uso</option>'+
+        (value>=12?'<option value="mas5">+5 a Barreras · 1 uso</option>':'')+
+        (value>=14&&remaining>=2?'<option value="ambos">Ventaja y +5 · 2 usos, solo 20 EM</option>':'')+
+      '</select>';
+    }
+    if(def.key==='inteligencia'){
+      options='<select id="aw-target-'+ch.id+'" aria-label="Estadística que reemplaza Inteligencia">'+
+        ['Fuerza','Agilidad','Velocidad','Resistencia','Durabilidad','Energía Maldita','Barreras','Control EM']
+        .map(stat=>'<option value="'+esc(stat)+'">Reemplazar '+esc(stat)+'</option>').join('')+'</select>';
+    }
+    if(def.key==='control-rango'){
+      options='<select id="aw-mode-'+ch.id+'-'+def.key+'" aria-label="Alcance de técnica">'+
+        '<option value="distancia">Técnica a distancia</option><option value="melee">Técnica cuerpo a cuerpo</option></select>';
+    }
+    const isPending=activePending?.key===def.key;
+    const isBlocked=!eligible||(!isPassive&&(remaining<=0||!!activePending));
+    const note=isPassive?'Se aplica automáticamente al usar la acción correspondiente.':
+      isPending?'Preparado: realizá ahora la tirada correspondiente.':'Declaralo antes de la tirada; no consume acción adicional.';
+    return '<div class="quick-passive-item"><b>⚡ '+esc(def.name)+'</b>'+
+      '<div style="font-size:12px;margin:5px 0">'+esc(def.effect)+'</div>'+
+      '<small class="muted">'+esc(def.trigger)+(isPassive?'':', quedan '+remaining+' usos')+'</small>'+
+      (eligible?'':'<div class="muted">Requiere '+def.requirement+' '+esc(def.stat)+'. Valor actual: '+value+'</div>')+
+      options+
+      (isPassive?'':('<button class="combat-technique-btn" type="button" '+(!canRoll||isBlocked?'disabled':
+        'onclick="event.stopPropagation();useCombatAwakening(\''+campaignId+'\',\''+ch.id+'\',\''+def.key+'\')"')+
+        '>'+esc(isPending?'Despertar preparado':'Declarar antes de tirar · '+cost)+'</button>'))+
+      '<div class="muted" style="font-size:12px;margin-top:5px">'+esc(note)+'</div></div>';
+  }).join(''):'<span class="muted">No hay despertares equipados. Elegilos desde Mis personajes.</span>';
   const pec=peculiarityOf(ch);
   const pid=Number(ch.peculiarityId||0);
   const directIds=[12,47,64,71,77];

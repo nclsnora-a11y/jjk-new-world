@@ -3500,6 +3500,7 @@ let combatActiveTurnCharacterId=null;
 let combatTurnIsHidden=false;
 let combatCurrentRound=1;
 let combatDomainClash=null;
+let combatBarriers=[];
 let combatMapDrawings=[];
 let selectedCustomTokenId=null;
 let mapDrawTool='none';
@@ -3725,6 +3726,7 @@ async function renderCombatCampaign(campaignId){
       if(isAdmin)await saveCombatViewState(campaignId,selectedCombatZoneId,null);
     }
     await ensureCombatStates(campaignId);
+    await loadCombatBarriers(campaignId);
     await loadCombatRolls(campaignId);
     if(isAdmin){
       const clash=await sb.from('combat_domain_clashes').select('*').eq('campaign_id',campaignId).maybeSingle();
@@ -3900,6 +3902,13 @@ async function rollCombatInitiative(campaignId){
 
 
 
+async function loadCombatBarriers(campaignId){
+ const {data,error}=await sb.from('combat_barriers').select('*')
+   .eq('campaign_id',campaignId).eq('active',true).order('created_at',{ascending:true});
+ if(error)throw error;
+ combatBarriers=data||[];
+ return combatBarriers;
+}
 function combatDomainClashHtml(campaignId,chars){
  if(!isAdmin||!selectedCombatZoneId)return '';
  const stage=combatDomainClash?.status||'sin_iniciar';
@@ -3936,18 +3945,41 @@ async function gmDeclareDomainAnomaly(campaignId){
 function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  if(!canRoll)return '';
  const move=!!s.turn_move_used,bonus=!!s.turn_bonus_used,main=Number(s.turn_main_used||0);
+ const hasTechnique=s.barrier_has_technique!==false;
+ const smallUsed=Number(s.barrier_small_uses||0);
  const reactionLeft=!s.reaction_used?'1':(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Extra':'0');
  const status=combatActiveTurnCharacterId===ch.id?'· Tu turno':(combatActiveTurnCharacterId||combatTurnIsHidden)?'· Fuera de turno':'· Sin turno asignado';
+ const defenses=combatBarriers.filter(x=>x.character_id===ch.id&&x.active);
+ const activeBarriers=defenses.map(x=>
+   '<div style="margin:7px 0;padding:8px;border:1px solid #7774;border-radius:7px"><b>'+esc(x.barrier_kind==='velo'?'Velo':'Barrera')+'</b>'+
+   ' · '+(x.created_as_reaction?'Reacción · ':'')+(x.small?'Pequeña · ':'')+(x.conditioned?'Condicionada · ':'')+
+   'Lado fuerte '+Number(x.strong_resistance)+' / débil '+Number(x.weak_resistance)+
+   ' · Mantenimiento '+Number(x.maintenance_em)+' EM/ronda'+
+   '<button type="button" class="secondary" style="margin-left:7px" onclick="combatEndBarrier(\''+x.id+'\',\''+campaignId+'\',\''+ch.id+'\')">Dejar de mantener</button></div>'
+ ).join('');
+ const gmControls=isAdmin?
+   '<div class="muted" style="margin:8px 0"><label><input type="checkbox" style="width:auto" '+(hasTechnique?'checked':'')+' onchange="gmSetBarrierTechniqueStatus(\''+campaignId+'\',\''+ch.id+'\',this.checked)"> Tiene técnica (GM)</label>'+
+   '<button type="button" class="secondary" onclick="gmResetBarrierCombatLimit(\''+campaignId+'\',\''+ch.id+'\')">Nuevo combate · Reiniciar 3 barreras</button></div>':'';
  return '<div id="turn-panel-'+ch.id+'" style="margin:10px 0;padding:12px;border:1px solid #7775;border-radius:10px" onclick="event.stopPropagation()">'+
   '<div style="font-weight:700;margin-bottom:7px">Sistema de turno '+status+'</div>'+
   '<div class="muted" style="margin-bottom:10px">Movimiento: '+(move?'0':'1')+'/1 · Generales: '+Math.max(0,2-main)+'/2 · Adicional: '+(bonus?'0':'1')+'/1 · Reacción: '+reactionLeft+'</div>'+
   '<div class="actions"><select id="turn-action-'+ch.id+'" aria-label="Elegí una acción de turno">'+
     '<optgroup label="Movimiento gratis"><option value="mover">Moverse con Velocidad</option></optgroup>'+
-    '<optgroup label="Acciones generales"><option value="ataque_fisico:Fuerza">Ataque físico · Fuerza</option><option value="ataque_fisico:Agilidad">Ataque físico · Agilidad</option><option value="correr">Correr (moverse otra vez)</option><option value="tecnica">Técnica (registro manual)</option><option value="barrera">Crear barrera · Barreras</option><option value="finta">Finta (ventaja siguiente ataque físico)</option><option value="dominio">Expandir dominio · Barreras</option><option value="accion_general">Otra acción general</option></optgroup>'+
-    '<optgroup label="Acción adicional"><option value="analizar">Analizar con Inteligencia</option><option value="avisar">Hablar / avisar compañeros</option><option value="velo">Crear velo · Barreras</option></optgroup>'+
-    '<optgroup label="Reacción fuera de turno"><option value="reaccion_interponer">Interponerme en ataque</option><option value="reaccion_bloquear">Impedir huida rival</option><option value="reaccion_choque">Choque de dominio · Barreras</option><option value="reaccion_otro">Otra reacción defensiva</option></optgroup>'+
+    '<optgroup label="Acciones generales"><option value="ataque_fisico:Fuerza">Ataque físico · Fuerza</option><option value="ataque_fisico:Agilidad">Ataque físico · Agilidad</option><option value="reforzar_ataque">Ataque reforzado · d20+Fuerza+CEM · daño igual al total, cuesta la mitad en EM</option><option value="recuperar_em">Recuperar 10 EM</option><option value="recuperar_resistencia">Recuperar 15 Resistencia</option><option value="correr">Correr (moverse otra vez)</option><option value="tecnica">Técnica (registro manual)</option><option value="finta">Finta (ventaja siguiente ataque físico)</option><option value="dominio">Expandir dominio · Barreras</option><option value="accion_general">Otra acción general</option></optgroup>'+
+    '<optgroup label="Acción adicional"><option value="analizar">Analizar con Inteligencia</option><option value="avisar">Hablar / avisar compañeros</option><option value="recuperar_em_extra">Recuperar 5 EM</option></optgroup>'+
+    '<optgroup label="Reacción fuera de turno"><option value="reaccion_bloqueo">Bloquear/Tanquear · d20+Durabilidad</option><option value="reaccion_interponer">Interponerme en ataque</option><option value="reaccion_bloquear">Impedir huida rival</option><option value="reaccion_choque">Choque de dominio · Barreras</option><option value="reaccion_otro">Otra reacción defensiva</option></optgroup>'+
   '</select><button type="button" onclick="registerCombatTurnAction(\''+campaignId+'\',\''+ch.id+'\')">Registrar acción</button></div>'+
-  '<small class="muted">Los recursos se recuperan en Nueva ronda. Las reacciones no sirven para atacar ni esquivar dos veces.</small>'+
+  '<details style="margin-top:11px"><summary>🔰 Barreras y velos · '+(hasTechnique?'Con técnica · pequeñas '+smallUsed+'/3':'Sin técnica · barrera normal o de reacción')+'</summary>'+
+    gmControls+
+    '<p class="muted">Resistencia: lado fuerte = tirada, lado débil = mitad. Si agregás condición, lado débil = cuarta parte. Mantenimiento: mitad de la tirada en EM al comenzar cada ronda.</p>'+
+    '<div class="actions"><select id="barrier-kind-'+ch.id+'"><option value="barrera">Barrera · acción general</option><option value="velo">Velo · acción adicional</option><option value="reaccion_barrera">Barrera · reacción fuera de turno</option></select></div>'+
+    '<div class="actions"><label><input type="checkbox" id="barrier-condition-'+ch.id+'" style="width:auto"> Con condición</label>'+
+    '<label><input type="checkbox" id="barrier-small-'+ch.id+'" style="width:auto" '+(hasTechnique?'checked disabled':'')+'> Pequeña</label></div>'+
+    (hasTechnique?'<div class="muted">Con técnica: solo pequeñas, máximo 3 por combate y tiradas con desventaja. El GM reinicia el límite al comenzar otro combate.</div>':'')+
+    '<button type="button" onclick="combatCreateBarrier(\''+campaignId+'\',\''+ch.id+'\')">Crear barrera / velo</button>'+
+    '<div style="margin-top:8px"><b>Barreras activas</b>'+(activeBarriers||'<div class="muted">No hay barreras para mantener.</div>')+'</div>'+
+  '</details>'+
+  '<small class="muted">Los recursos se recuperan en Nueva ronda. Bloquear consume reacción y resta el d20+Durabilidad al próximo daño recibido.</small>'+
  '</div>';
 }
 async function refreshCombatTurnPanel(campaignId,charId){

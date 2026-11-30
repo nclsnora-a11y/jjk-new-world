@@ -1066,7 +1066,7 @@ function infoGradesHtml(){
     '<div class="info-table">'+grades.map(g=>'<div><b>'+esc(g[0])+'</b><span>'+esc(g[1])+'</span><strong>'+esc(g[2])+'</strong></div>').join('')+'</div>';
 }
 function infoAwakeningsHtml(){
- return '<p class="info-lead">Los despertares se desbloquean al llegar a <b>7 puntos en la estadística correspondiente</b>. Cada uno tiene <b>3 cargas por combate</b>, excepto Energía Maldita (2) y Barreras (1). Las cargas gastadas no se recuperan durante ese combate.</p>'+
+ return '<p class="info-lead">Cada Despertar tiene sus propios requisitos, costos y usos por combate. La mayoría requiere <b>8 puntos</b> (Resistencia requiere 6). Fuerza tiene 4 usos, Barreras/Inteligencia/Control EM 2, Agilidad/Velocidad 3 y Durabilidad 1. Energía Maldita y Resistencia son pasivos. Las mejoras se habilitan con los valores indicados y las cargas no se reinician por ronda.</p>'+
  '<div class="info-table">'+awakeningDefinitions.map(d=>'<div><b>'+esc(d.name.replace('Despertar de ',''))+'</b><span><strong>'+esc(d.trigger)+'</strong> · '+esc(d.effect)+'</span></div>').join('')+'</div>';
 }
 
@@ -1113,7 +1113,7 @@ function renderInformation(){
     '</details>'+
 
     '<details class="info-section-card">'+
-      '<summary><span>Despertares</span><small>Se desbloquean con 7 puntos</small></summary>'+
+      '<summary><span>Despertares</span><small>Requisitos y mejoras por estadística</small></summary>'+
       '<div class="info-section-body info-rules">'+
         infoAwakeningsHtml()+
       '</div>'+
@@ -1277,37 +1277,28 @@ function renderInformation(){
     '</details>'+
 
     '<details class="info-section-card">'+
-      '<summary><span>Despertares de estadísticas</span><small>Se desbloquean en 7</small></summary>'+
+      '<summary><span>Despertares de estadísticas</span><small>Reglas vigentes</small></summary>'+
       '<div class="info-section-body info-rules">'+
-        '<p class="info-lead">Cuando una estadística alcanza <b>7</b>, el personaje desbloquea su Despertar correspondiente. El Despertar no aumenta el valor numérico: desbloquea una capacidad especial.</p>'+
+        '<p class="info-lead">Cada Despertar se desbloquea con su requisito específico: 8 puntos, excepto Resistencia (6). Las mejoras posteriores tienen otros umbrales. Los usos no se recuperan por ronda: solo en un nuevo combate autorizado por el GM.</p>'+
         '<details class="info-rule-item"><summary>Barrera — Despertar</summary>'+
-          '<p>Permite utilizar recursos avanzados de barrera vinculados a las <b>Expansiones de Dominio</b>, incluyendo defensa frente a ellas y frente a determinadas técnicas que afectan directamente el espacio.</p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Fuerza — Despertar</summary>'+
-          '<p>Por <b>15 EM</b>, el personaje puede realizar con <b>ventaja</b> su próxima tirada de ataque físico.</p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Agilidad — Despertar</summary>'+
-          '<p>Por <b>15 EM</b>, el personaje puede realizar con <b>ventaja</b> una tirada de defensa/esquiva basada en Agilidad.</p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Velocidad — Despertar</summary>'+
-          '<p>Por <b>20 EM</b>, el personaje activa un <b>movimiento adicional</b> según las reglas del sistema.</p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Inteligencia — Despertar</summary>'+
-          '<p>Por <b>15 EM</b>, el personaje puede utilizar su Inteligencia en una tirada que normalmente correspondería a otra estadística, cuando la situación lo permita.</p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Control de Energía Maldita — Despertar</summary>'+
-          '<p><b>20 EM:</b> aumentar el <b>rango o el tamaño</b> de una técnica.</p>'+
-          '<p><b>25 EM:</b> realizar con <b>ventaja la tirada de ataque de una técnica</b>, para determinar si la técnica entra.</p>'+
-          '<p><b>Pasiva:</b> cada <b>2 turnos</b> recuperar automáticamente <b>20 EM</b>.</p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Durabilidad — Despertar</summary>'+
-          '<p>Por <b>20 EM</b>, reducir a la mitad el daño que va a recibir.</p>'+
-          '<p><b>Debe declararse antes de la tirada de daño.</b></p>'+
-        '</details>'+
-        '<details class="info-rule-item"><summary>Resistencia — Despertar</summary>'+
-          '<p>Cada <b>2 turnos</b>, uno de sus movimientos se vuelve <b>gratuito</b>.</p>'+
-        '</details>'+
-        '<div class="info-pending"><b>Beta:</b> costos, frecuencia y efectos podrán ajustarse después de las primeras pruebas de combate.</div>'+
+ '<p><b>2 usos por combate, 20 EM.</b> Requisito 8 Barreras: ventaja en la misma tirada al crear Velo o Expansión de Dominio. Con 12 Barreras: en lugar de ventaja, podés sumar <b>+5</b>. Con 14 Barreras: se combinan ventaja y +5 en la misma tirada, gastando ambos usos y pagando solo 20 EM una vez. Se declara antes de tirar.</p></details>'+
+ '<details class="info-rule-item"><summary>Fuerza — Despertar</summary>'+
+ '<p><b>4 usos, 15 EM (o 15 RE para Restricción Celestial física).</b> Con Fuerza 8: ventaja en ataque físico, una vez por ronda. Con Fuerza 12: se puede gastar un uso en cada ataque, sin límite de una por ronda. Declarar en la misma acción, antes de atacar.</p></details>'+
+ '<details class="info-rule-item"><summary>Agilidad — Despertar</summary>'+
+ '<p><b>3 usos, 15 EM (o 15 RE para Restricción Celestial física).</b> Requisito Agilidad 8: ventaja al esquivar/defenderse con Agilidad, declarada antes de los dados.</p></details>'+
+ '<details class="info-rule-item"><summary>Velocidad — Despertar</summary>'+
+ '<p><b>3 usos, 5 EM (o 5 RE para Restricción Celestial física).</b> Con Velocidad 8: +10 pies al movimiento; con Velocidad 10: +15 pies. Se consume en el mismo desplazamiento. Una pifia natural 1 consume el uso sin conceder movimiento extra.</p></details>'+
+ '<details class="info-rule-item"><summary>Inteligencia — Despertar</summary>'+
+ '<p><b>2 usos, 20 EM (o 15 RE para Restricción Celestial física).</b> Con Inteligencia 8: reemplazar por Inteligencia la estadística de una tirada dentro o fuera del turno, una vez por ronda. Con Inteligencia 12: sin límite por ronda, respetando los 2 usos por combate. Declarar qué estadística se reemplaza antes de tirar.</p></details>'+
+ '<details class="info-rule-item"><summary>Control de Energía Maldita — Despertar</summary>'+
+ '<p><b>2 usos, 20 EM.</b> Con Control EM 8: +10 pies a una técnica a distancia o +5 pies a una técnica melee. Con Control EM 12: +15 pies a distancia o +10 pies melee. Se declara al usar la técnica y persiste hasta que esa técnica se desactive o se pierda.</p></details>'+
+ '<details class="info-rule-item"><summary>Energía Maldita — Despertar</summary>'+
+ '<p>Sin cargas ni costo adicional. Con Energía Maldita 8, recuperar EM mediante una acción general permite recuperar <b>15 EM</b> en lugar de 10; con Energía Maldita 14, recupera <b>20 EM</b>.</p></details>'+
+ '<details class="info-rule-item"><summary>Durabilidad — Despertar</summary>'+
+ '<p><b>1 uso, 30 EM (o 25 RE para Restricción Celestial física).</b> Requisito Durabilidad 8: después de que el ataque impacte y antes de lanzar su daño, declarar el Despertar para reducir el daño recibido a la mitad.</p></details>'+
+ '<details class="info-rule-item"><summary>Resistencia — Despertar</summary>'+
+ '<p>Requisito Resistencia 6: cada 2 turnos en los que el personaje permanezca consciente, puede utilizar uno de sus movimientos adicionales sin gastar acción general.</p></details>'+
+ '<div class="info-pending"><b>Beta:</b> costos, frecuencia y efectos podrán ajustarse después de las primeras pruebas de combate.</div>'+
       '</div>'+
     '</details>'+
 
@@ -1561,15 +1552,15 @@ function optionList(values,current){
 }
 const physicalDamageTable=['3d4','3d6','3d8','3d10','3d12','3d12 + 1d4','3d12 + 1d6','3d12 + 1d8','3d12 + 1d10','4d10','4d12 + 1d4','4d12 + 1d8'];
 const awakeningDefinitions=[
- {key:'fuerza',stat:'Fuerza',name:'Despertar de Fuerza',trigger:'30 EM · 3 cargas',effect:'Ventaja en la tirada de ataque físico.',cost:30,charges:3},
- {key:'agilidad',stat:'Agilidad',name:'Despertar de Agilidad',trigger:'30 EM · 3 cargas',effect:'Ventaja en la tirada de esquiva/defensa con Agilidad.',cost:30,charges:3},
- {key:'velocidad',stat:'Velocidad',name:'Despertar de Velocidad',trigger:'30 EM · 3 cargas',effect:'Efecto especial de Velocidad.',cost:30,charges:3},
- {key:'inteligencia',stat:'Inteligencia',name:'Despertar de Inteligencia',trigger:'30 EM · 3 cargas',effect:'Podés utilizar Inteligencia en una tirada que normalmente correspondería a otra estadística.',cost:30,charges:3},
- {key:'barreras',stat:'Barreras',name:'Despertar de Barrera',trigger:'30 EM · 1 carga',effect:'Ventaja en una tirada relacionada con Barreras.',cost:30,charges:1},
- {key:'control-rango',stat:'Control EM',name:'Despertar de Control de EM — Rango/Tamaño',trigger:'30 EM · 3 cargas',effect:'Aumentar rango o tamaño de una técnica.',cost:30,charges:3},
- {key:'durabilidad',stat:'Durabilidad',name:'Despertar de Durabilidad',trigger:'30 EM · 3 cargas',effect:'Reducir a la mitad el daño recibido, antes de la tirada de daño.',cost:30,charges:3},
- {key:'resistencia',stat:'Resistencia',name:'Despertar de Resistencia',trigger:'Gratis · 3 cargas',effect:'Recuperás 20 de Resistencia automáticamente.',cost:0,charges:3,restore:'du'},
- {key:'energia',stat:'Energía Maldita',name:'Despertar de Energía Maldita',trigger:'Gratis · 2 cargas',effect:'Recuperás 20 de Energía Maldita automáticamente.',cost:0,charges:2,restore:'ce'}
+ {key:'barreras',stat:'Barreras',name:'Despertar de Barrera',requirement:8,trigger:'20 EM · 2 usos/combate',effect:'Con 8: ventaja en Velo o Expansión de Dominio. Con 12: +5. Con 14: combinar ambos gastando 2 usos por solo 20 EM.',cost:20,charges:2},
+ {key:'fuerza',stat:'Fuerza',name:'Despertar de Fuerza',requirement:8,trigger:'15 EM / 15 RE · 4 usos/combate',effect:'Ventaja en ataque físico. Con 8: una vez/ronda; con 12: sin límite por ronda (sí por combate).',cost:15,charges:4},
+ {key:'agilidad',stat:'Agilidad',name:'Despertar de Agilidad',requirement:8,trigger:'15 EM / 15 RE · 3 usos/combate',effect:'Ventaja en esquiva con Agilidad; declarar antes del dado.',cost:15,charges:3},
+ {key:'velocidad',stat:'Velocidad',name:'Despertar de Velocidad',requirement:8,trigger:'5 EM / 5 RE · 3 usos/combate',effect:'Movimiento adicional en el mismo desplazamiento: +10 pies con 8, +15 pies con 10. Pifia natural 1: se gasta el uso sin movimiento extra.',cost:5,charges:3},
+ {key:'inteligencia',stat:'Inteligencia',name:'Despertar de Inteligencia',requirement:8,trigger:'20 EM / 15 RE · 2 usos/combate',effect:'Sustituye otra estadística por Inteligencia antes de tirar. Con 8: una vez/ronda; con 12: sin límite por ronda.',cost:20,charges:2},
+ {key:'control-rango',stat:'Control EM',name:'Despertar de Control de Energía Maldita',requirement:8,trigger:'20 EM · 2 usos/combate',effect:'Técnica a distancia: +10 pies (Control 8) o +15 (12). Melee: +5 o +10 pies. Se mantiene hasta finalizar la técnica.',cost:20,charges:2},
+ {key:'energia',stat:'Energía Maldita',name:'Despertar de Energía Maldita',requirement:8,trigger:'Pasivo al recuperar EM',effect:'Con 8: al usar una acción de recuperar EM obtenés 15 en lugar de 10. Con 14: 20 EM.',cost:0,charges:0,passive:true},
+ {key:'durabilidad',stat:'Durabilidad',name:'Despertar de Durabilidad',requirement:8,trigger:'30 EM / 25 RE · 1 uso/combate',effect:'Tras recibir el impacto, declarar antes del daño: reduce a la mitad el daño del ataque.',cost:30,charges:1},
+ {key:'resistencia',stat:'Resistencia',name:'Despertar de Resistencia',requirement:6,trigger:'Pasivo · cada 2 turnos consciente',effect:'Cada dos turnos, uno de los movimientos adicionales (Correr) puede hacerse sin gastar acción general.',cost:0,charges:0,passive:true}
 ];
 function awakeningStatValue(ch,def,id){
   if(def.stat==='Control EM'){
@@ -1586,11 +1577,11 @@ function awakeningPassives(ch){
 function awakeningEditorHtml(id,ch){
   const selected=new Set(awakeningPassives(ch).map(p=>p.awakeningKey||p.name));
   const rows=awakeningDefinitions.map(d=>{
-    const value=awakeningStatValue(ch,d,id),eligible=value>=7;
+    const value=awakeningStatValue(ch,d,id),eligible=value>=d.requirement;
     const checked=selected.has(d.key)||selected.has(d.name);
     return '<label class="awakening-option '+(!eligible&&!checked?'locked':'')+'">'+
       '<input type="checkbox" class="awakening-check" data-awakening-key="'+esc(d.key)+'" '+(checked?'checked ':'')+(!eligible&&!checked?'disabled ':'')+'>'+
-      '<span><b>'+esc(d.name)+' · '+esc(d.trigger)+'</b><small>Requiere 7 en '+esc(d.stat)+'. '+esc(d.effect)+(eligible?'':' · Valor actual: '+value)+'</small></span>'+
+      '<span><b>'+esc(d.name)+' · '+esc(d.trigger)+'</b><small>Requiere '+d.requirement+' en '+esc(d.stat)+'. '+esc(d.effect)+(eligible?'':' · Valor actual: '+value)+'</small></span>'+
     '</label>';
   }).join('');
   return '<div class="awakening-panel hidden" id="awakening-panel-'+id+'"><div class="muted">Elegí los despertares desbloqueados. Se guardan con el personaje y aparecen en Combate → Acciones.</div><div class="awakening-list">'+rows+'</div></div>';

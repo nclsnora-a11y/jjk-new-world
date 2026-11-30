@@ -3958,6 +3958,7 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  const hasTechnique=s.barrier_has_technique!==false;
  const smallUsed=Number(s.barrier_small_uses||0);
  const reactionLeft=!s.reaction_used?'1':(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Extra':'0');
+ const pendingBlock=Math.max(0,Number(s.peculiarity_uses?.block_pending||0));
  const status=combatActiveTurnCharacterId===ch.id?'· Tu turno':(combatActiveTurnCharacterId||combatTurnIsHidden)?'· Fuera de turno':'· Sin turno asignado';
  const defenses=combatBarriers.filter(x=>x.character_id===ch.id&&x.active);
  const activeBarriers=defenses.map(x=>
@@ -3973,6 +3974,7 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  return '<div id="turn-panel-'+ch.id+'" style="margin:10px 0;padding:12px;border:1px solid #7775;border-radius:10px" onclick="event.stopPropagation()">'+
   '<div style="font-weight:700;margin-bottom:7px">Sistema de turno '+status+'</div>'+
   '<div class="muted" style="margin-bottom:10px">Movimiento: '+(move?'0':'1')+'/1 · Generales: '+Math.max(0,2-main)+'/2 · Adicional: '+(bonus?'0':'1')+'/1 · Reacción: '+reactionLeft+'</div>'+
+  (pendingBlock?'<div class="muted" style="margin-bottom:8px"><b>🛡️ Bloqueo preparado:</b> resta '+pendingBlock+' al próximo daño cargado con «− Restar» de Vida.</div>':'')+
   '<div class="actions"><select id="turn-action-'+ch.id+'" aria-label="Elegí una acción de turno">'+
     '<optgroup label="Movimiento gratis"><option value="mover">Moverse con Velocidad</option></optgroup>'+
     '<optgroup label="Acciones generales"><option value="ataque_fisico:Fuerza">Ataque físico · Fuerza</option><option value="ataque_fisico:Agilidad">Ataque físico · Agilidad</option><option value="reforzar_ataque">Ataque reforzado · d20+Fuerza+CEM · daño igual al total, cuesta la mitad en EM</option><option value="recuperar_em">Recuperar 10 EM</option><option value="recuperar_resistencia">Recuperar 15 Resistencia</option><option value="correr">Correr (moverse otra vez)</option><option value="tecnica">Técnica (registro manual)</option><option value="finta">Finta (ventaja siguiente ataque físico)</option><option value="dominio">Expandir dominio · Barreras</option><option value="accion_general">Otra acción general</option></optgroup>'+
@@ -4000,6 +4002,7 @@ async function refreshCombatTurnPanel(campaignId,charId){
    el.outerHTML=combatTurnPanelHtml(campaignId,ch,combatStates.find(x=>x.character_id===charId)||{},isAdmin||ch.owner_id===currentUser?.id);
    if(barrierOpen){const d=document.getElementById('turn-panel-'+charId)?.querySelector('details');if(d)d.open=true}
  }
+ updateCombatBarsFromState(charId);
 }
 async function combatSelectActiveTurn(campaignId,charId){
  if(!isAdmin)return;

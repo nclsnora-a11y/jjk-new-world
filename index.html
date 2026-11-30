@@ -3965,6 +3965,122 @@ async function gmDeclareDomainAnomaly(campaignId){
  toast('Anomalía confirmada: ningún dominio ganó el choque.');
 }
 
+
+const extraAbilityCatalog=[
+ ['simple','Dominio sencillo','36 EM/ronda','Grado 1 · CEM 18 · Barreras 16 · Inteligencia 10 (o maestro/voto GM)'],
+ ['incompleto','Dominio incompleto','Sin costo fijo especificado','Grado 1 · CEM 13 · Barreras 13 · Inteligencia 7'],
+ ['amplificacion','Amplificación de dominio','30 EM/ronda','Grado 1 · CEM 18 · Barreras 16 · Inteligencia 10'],
+ ['amplificacion_refinada','Amplificación refinada','20 EM/ronda · reacción','Especial · CEM 16 · Barreras 16 · Inteligencia 14'],
+ ['dominio','Expansión con barrera','Mínimo 20 pies','Especial · CEM 15 · Barreras 20'],
+ ['inversa','Técnica Inversa','2 EM por cada PV recuperado','CEM 20 · Inteligencia 18'],
+ ['dominio_02','Expansión de 0,2 segundos','Dura una acción · CD una acción','Especial · CEM 22 · Inteligencia 20'],
+ ['dominio_abierto','Expansión sin barreras','Mínimo 60 pies','CEM 26 · Barreras 26']
+];
+function extraAbilityEligible(ch,key,perm){
+ const special=ch.grade==='Grado Especial',first=special||ch.grade==='Grado 1';
+ const cem=Number(ch.control||0),bar=Number(ch.currentStats?.Barreras??ch.initialStats?.Barreras??0),
+   intel=Number(ch.currentStats?.Inteligencia??ch.initialStats?.Inteligencia??0);
+ switch(key){
+ case 'simple':return first&&cem>=18&&bar>=16&&intel>=10||!!perm.simple_taught&&cem>=16&&bar>=18&&intel>=10||!!perm.simple_vow;
+ case 'incompleto':return first&&cem>=13&&bar>=13&&intel>=7;
+ case 'amplificacion':return first&&cem>=18&&bar>=16&&intel>=10;
+ case 'amplificacion_refinada':return special&&cem>=16&&bar>=16&&intel>=14;
+ case 'dominio':return special&&cem>=15&&bar>=20;
+ case 'inversa':return cem>=20&&intel>=18;
+ case 'dominio_02':return special&&cem>=22&&intel>=20;
+ case 'dominio_abierto':return cem>=26&&bar>=26;
+ default:return false;
+ }
+}
+function combatExtraAbilitiesHtml(campaignId,ch){
+ const perm=combatExtraPermissions.find(p=>p.character_id===ch.id)||{};
+ const st=combatExtraStates.find(x=>x.character_id===ch.id&&x.campaign_id===campaignId)||{};
+ const active=st.active_key||null,eligible=k=>extraAbilityEligible(ch,k,perm);
+ const args=k=>'\''+campaignId+'\',\''+ch.id+'\',\''+k+'\'';
+ const rows=extraAbilityCatalog.map(([key,name,cost,requirements])=>{
+  const current=active===key,enabled=eligible(key),available=enabled&&!active;
+  let html='<div class="quick-passive-item" style="margin:8px 0"><b>'+esc(name)+'</b>'+
+  '<div class="muted" style="font-size:12px">'+esc(requirements)+' · '+esc(cost)+'</div>'+
+  '<div class="muted" style="font-size:12px">'+(current?'🟢 Activa':enabled?'Disponible':'🔒 Requisitos pendientes')+'</div>';
+  if(key==='simple'){
+    html+='<div class="actions"><select id="extra-mode-'+ch.id+'" '+(current?'disabled':'')+'>'+
+    '<option value="">Elegí modo antes de activar</option>'+
+    '<option value="anular_golpe_seguro" '+(st.simple_mode==='anular_golpe_seguro'?'selected':'')+'>Anular golpe seguro dentro del área</option>'+
+    '<option value="ataque_inmediato" '+(st.simple_mode==='ataque_inmediato'?'selected':'')+'>Atacar a quien entre</option></select>'+
+    '<button type="button" class="secondary" '+(current?'disabled':'onclick="combatConfigureSimpleDomain(\''+campaignId+'\',\''+ch.id+'\')"')+'>Programar</button></div>';
+  }
+  if(key==='inversa'){
+    html+='<div class="actions"><input type="number" min="1" max="100000" value="10" id="extra-heal-'+ch.id+'" style="max-width:110px" aria-label="PV a recuperar">'+
+     '<button type="button" '+(!enabled?'disabled':'onclick="combatUseExtraAbility('+args(key)+',\'curar\')"')+'>Curar PV</button>'+
+     '<button type="button" '+(!enabled||!perm.inversion_approved?'disabled':'onclick="combatUseExtraAbility('+args(key)+',\'invertir\')"')+'>Invertir ritual · GM</button></div>';
+  }else{
+    html+='<div class="actions"><button type="button" '+(!available?'disabled':'onclick="combatUseExtraAbility('+args(key)+',\'activar\')"')+'>Activar</button>'+
+     '<button type="button" class="secondary" '+(!current?'disabled':'onclick="combatUseExtraAbility('+args(key)+',\'desactivar\')"')+'>Desactivar</button></div>';
+  }
+  return html+'</div>';
+ }).join('');
+ const gmFlags=[
+ ['simple_taught','Dominio sencillo enseñado'],
+ ['simple_vow','Voto vinculante validado para Dominio sencillo'],
+ ['inversion_approved','Inversión del ritual aprobada'],
+ ['domain_based_growth','Técnica basada en dominio: solo subir CEM y Barreras hasta cumplir requisitos'],
+ ['open_domain_offensive','Dominio abierto ofensivo: choque usando Control EM']
+ ];
+ const gm=isAdmin?'<details style="margin:9px 0"><summary>Autorizaciones especiales del GM</summary>'+
+  gmFlags.map(([key,name])=>
+   '<label style="display:block;margin:8px 0"><input type="checkbox" style="width:auto" '+(perm[key]?'checked':'')+
+   ' onchange="gmSetExtraPermission(\''+ch.id+'\',\''+campaignId+'\',\''+key+'\',this.checked)"> '+esc(name)+'</label>'
+  ).join('')+'</details>':'';
+ const remainRounds=Math.max(0,Number(st.ritual_cooldown_until_round||0)-combatCurrentRound);
+ const remainActions=Number(st.ritual_cooldown_actions||0);
+ const activeName=extraAbilityCatalog.find(x=>x[0]===active)?.[1]||'Ninguna';
+ const availableBreakers=allCharacters.filter(x=>x.id!==ch.id&&sharedMemberships.some(m=>m.campaign_id===campaignId&&m.character_id===x.id));
+ const breakControl=isAdmin&&active==='dominio_abierto'?
+  '<div class="actions"><select id="extra-breaker-'+ch.id+'"><option value="">Elegí rival que intenta romperlo</option>'+
+  availableBreakers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.sorcererName)+'</option>').join('')+
+  '</select><button type="button" onclick="gmAttemptOpenDomainBreak(\''+campaignId+'\',\''+ch.id+'\')">GM: enfrentar Barreras (ventaja/desventaja)</button></div>':'';
+ return '<details style="margin-top:12px"><summary>✨ Habilidades Extras · '+esc(activeName)+'</summary>'+
+ '<p class="muted">El servidor verifica requisitos. Solo una habilidad de dominio puede permanecer activa. El GM determina efectos sobre el área, rivales y rituales.</p>'+
+ (active?'<p><b>Activo:</b> '+esc(activeName)+(st.started_round?' · desde ronda '+st.started_round:'')+
+  (active==='simple'?' · '+(st.simple_mode==='ataque_inmediato'?'ataque a quien entre':'protección contra golpe seguro'):'')+
+  (active==='incompleto'?' · sin golpe seguro':'')+
+  (active==='amplificacion_refinada'?' · efectos rivales al 60%, técnica propia mínima':'')+
+  (active==='dominio_abierto'?' · mínimo 60 pies, ruta de escape':'')+
+  (active==='dominio'?' · mínimo 20 pies':'')+'</p>':'')+
+ (remainRounds||remainActions?'<p class="muted"><b>Ritual en CD:</b> '+remainRounds+' rondas · '+remainActions+' acciones</p>':'')+
+ gm+breakControl+rows+
+ '<small class="muted">Dominio sencillo exige permanecer inmóvil; sin técnica inversa la inversión requiere aprobación del GM. Los ataques instantáneos, la neutralización de conjuros y los golpes seguros no se adjudican automáticamente.</small></details>';
+}
+async function combatConfigureSimpleDomain(campaignId,charId){
+ const mode=document.getElementById('extra-mode-'+charId)?.value;
+ if(!mode){toast('Elegí un modo antes de tirar Dominio sencillo.');return}
+ const {data,error}=await sb.rpc('combat_extra_action',{p_campaign:campaignId,p_character:charId,p_key:'simple',p_command:'configurar',p_mode:mode});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);toast(data?.message||'Modo programado.');
+}
+async function combatUseExtraAbility(campaignId,charId,key,command){
+ const amount=command==='curar'?Number(document.getElementById('extra-heal-'+charId)?.value||0):null;
+ const {data,error}=await sb.rpc('combat_extra_action',{p_campaign:campaignId,p_character:charId,p_key:key,p_command:command,p_amount:amount});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ toast((data?.message||'Habilidad actualizada')+(data?.cooldown_rounds?' · CD '+data.cooldown_rounds+' rondas':''));
+}
+async function gmSetExtraPermission(charId,campaignId,key,value){
+ if(!isAdmin)return;
+ const {error}=await sb.rpc('gm_set_character_extra_permissions',{p_character:charId,p_key:key,p_value:value});
+ if(error){toast(error.message);await refreshCombatTurnPanel(campaignId,charId);return}
+ await refreshCombatTurnPanel(campaignId,charId);toast('Permiso especial actualizado.');
+}
+async function gmAttemptOpenDomainBreak(campaignId,charId){
+ if(!isAdmin)return;
+ const breaker=document.getElementById('extra-breaker-'+charId)?.value;
+ if(!breaker){toast('Elegí quién intenta romper el dominio.');return}
+ const {data,error}=await sb.rpc('gm_attempt_open_domain_break',{p_campaign:campaignId,p_caster:charId,p_breaker:breaker});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ toast((data?.message||'Resuelto')+' · Dominio '+data.caster_total+' vs rival '+data.breaker_total);
+}
+
 function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  if(!canRoll)return '';
  const move=!!s.turn_move_used,bonus=!!s.turn_bonus_used,main=Number(s.turn_main_used||0);
@@ -4004,6 +4120,7 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
     '<button type="button" onclick="combatCreateBarrier(\''+campaignId+'\',\''+ch.id+'\')">Crear barrera / velo</button>'+
     '<div style="margin-top:8px"><b>Barreras activas</b>'+(activeBarriers||'<div class="muted">No hay barreras para mantener.</div>')+'</div>'+
   '</details>'+
+  combatExtraAbilitiesHtml(campaignId,ch)+
   '<small class="muted">Los recursos se recuperan en Nueva ronda. Bloquear consume reacción y resta el d20+Durabilidad al próximo daño recibido.</small>'+
  '</div>';
 }

@@ -1103,7 +1103,7 @@ function renderInformation(){
     '<details class="info-section-card">'+
       '<summary><span>Peculiaridades</span><small>'+peculiaritiesCatalog.length+' disponibles · rarezas y efectos</small></summary>'+
       '<div class="info-section-body info-rules">'+
-        '<p>Una peculiaridad por personaje. Rarezas: Común 50%, Poco común 28%, Rara 15%, Épica 6% y Legendaria 1%. Cada resultado de una misma rareza tiene igual probabilidad.</p>'+
+        '<p>Una peculiaridad asignada por personaje, con tiradas ilimitadas durante la creación. Rarezas: Común 49%, Poco común 28%, Rara 15%, Épica 6% y Legendaria 2%. Cada resultado de una misma rareza tiene igual probabilidad.</p>'+
         (peculiaritiesCatalog.length?['comun','poco','rara','epica','legendaria'].map(r=>{
           const items=peculiaritiesCatalog.filter(p=>p.rareza===r);
           const label={comun:'Comunes',poco:'Poco comunes',rara:'Raras',epica:'Épicas',legendaria:'Legendarias'}[r];
@@ -1353,7 +1353,7 @@ function drawPeculiarityWheel(){
 }
 function peculiarityWheelHtml(){
  return '<section class="card" id="card-peculiarities"><h2>Ruleta de Peculiaridades</h2>'+
- '<p class="muted">77 peculiaridades. Podés volver a girar todas las veces que quieras mientras creás la ficha. Al guardar el personaje se conserva el último resultado.</p>'+
+ '<p class="muted">'+peculiaritiesCatalog.length+' peculiaridades del catálogo vigente. Podés volver a girar todas las veces que quieras mientras creás la ficha. Al guardar el personaje se conserva el último resultado.</p>'+
  '<div class="wheel"><div class="pointer"></div><canvas id="canvas-peculiarities" width="700" height="700"></canvas></div>'+
  '<div class="actions"><button id="peculiarity-spin-button" type="button" onclick="spinPeculiarityFromWheel()">Girar para esta ficha</button></div>'+
  '<div class="result" id="result-peculiarities">Resultado: —</div>'+
@@ -3886,7 +3886,7 @@ function combatCharacterHtml(campaignId,ch){
     '</div>'+
     '<div class="combat-bars" onclick="event.stopPropagation()">'+resource('Vida · DUR×50','hp',s.hp_current,s.hp_max,'❤')+resource('Energía Maldita · EM×50','ce',s.ce_current,s.ce_max,'🔥')+resource('Resistencia · RES×50','du',s.durability_current,s.durability_max,'🫁')+specialBars.map(specialResource).join('')+'</div>'+
     '<div class="combat-stats">'+statsHtml+'</div>'+
-    (canRoll?'<div class="combat-admin-row" onclick="event.stopPropagation()"><button class="secondary" '+((s.reaction_used&&(Number(ch.peculiarityId)!==81||Number(s.peculiarity_uses?.extra_reactions_used||0)>=2))?'disabled':'onclick="useCombatReaction(\''+campaignId+'\',\''+ch.id+'\')"')+'>'+(s.reaction_used?(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<2?'Reacción extra · quedan '+(2-Number(s.peculiarity_uses?.extra_reactions_used||0)):'Reacción usada · Próxima ronda'):'Usar reacción · 1 por ronda')+'</button></div>':'')+
+    (canRoll?'<div class="combat-admin-row" onclick="event.stopPropagation()"><button class="secondary" '+((s.reaction_used&&(Number(ch.peculiarityId)!==81||Number(s.peculiarity_uses?.extra_reactions_used||0)>=1))?'disabled':'onclick="useCombatReaction(\''+campaignId+'\',\''+ch.id+'\')"')+'>'+(s.reaction_used?(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Reacción extra · quedan '+(1-Number(s.peculiarity_uses?.extra_reactions_used||0)):'Reacción usada · Próxima ronda'):'Usar reacción · 1 por ronda')+'</button></div>':'')+
     combatQuickMenuHtml(campaignId,ch,canRoll)+
     (isAdmin?'<div class="combat-admin-row" onclick="event.stopPropagation()"><button class="secondary" onclick="toggleCombatVisibility(\''+campaignId+'\',\''+ch.id+'\')">'+(s.visible?'Ocultar para los demás':'Mostrar a todos')+'</button></div>':'')+
   '</article>';
@@ -3900,7 +3900,7 @@ async function useCombatReaction(campaignId,characterId){
  const {error}=await sb.rpc('set_combat_reaction',{p_campaign:campaignId,p_character:characterId,p_used:true});
  if(error){toast(error.message);return}
  await renderCombatCampaign(campaignId);
- toast('Reacción registrada. Si tenés Percepción acelerada, las dos reacciones adicionales se consumen automáticamente después de la reacción normal.');
+ toast('Reacción registrada. Percepción acelerada permite una reacción extra por ronda.');
 }
 async function resetCombatReactions(campaignId){
  if(!isAdmin)return;
@@ -4007,7 +4007,7 @@ async function rollTechniqueAttack(campaignId,charId,index){
   const actionStat=action.stat||'';
   const noRoll=actionStat==='Sin tirada';
   if(!noRoll&&actionStat!=='Control EM'&&!rollableStatNames.includes(actionStat)){toast('Este uso necesita una estadística de tirada válida. Editalo en Mis personajes.');return}
-  const reduction=ch.peculiarityId===23?0.20:ch.peculiarityId===8?0.10:0;
+  const reduction=ch.peculiarityId===84?0.75:ch.peculiarityId===23?0.20:ch.peculiarityId===8?0.10:0;
   const cost=Math.max(0,Math.ceil(Number(action.cost||0)*(1-reduction)));
   const state=combatStates.find(s=>s.character_id===charId);
   if(cost>0){

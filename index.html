@@ -4093,7 +4093,12 @@ async function combatUseExtraAbility(campaignId,charId,key,command){
  const {data,error}=await sb.rpc('combat_extra_action',{p_campaign:campaignId,p_character:charId,p_key:key,p_command:command,p_amount:amount});
  if(error){toast(error.message);return}
  await refreshCombatTurnPanel(campaignId,charId);
- toast((data?.message||'Habilidad actualizada')+(data?.cooldown_rounds?' · CD '+data.cooldown_rounds+' rondas':''));
+ if(Number(data?.roll)>0){
+  await animateD20(Number(data.roll),allCharacters.find(c=>c.id===charId)?.sorcererName||'Personaje','Expansión · Barreras'+(data.awakening_mode?' · Despertar '+data.awakening_mode:''));
+ }
+ toast((data?.message||'Habilidad actualizada')+
+  (data?.roll_total?' · Barreras total '+data.roll_total:'')+
+  (data?.cooldown_rounds?' · CD '+data.cooldown_rounds+' rondas':''));
 }
 async function gmSetExtraPermission(charId,campaignId,key,value){
  if(!isAdmin)return;
@@ -4337,7 +4342,9 @@ async function useCombatAwakening(campaignId,characterId,key){
   p_mode:mode,p_target_stat:target||null
  });
  if(error){toast(error.message);return}
- await refreshCombatTurnPanel(campaignId,characterId);
+ await renderCombatCampaign(campaignId);
+ const quick=document.getElementById('quick-menu-'+characterId);
+ if(quick){quick.classList.remove('hidden');showCombatQuickTab(characterId,'actions')}
  toast(def.name+': declarado antes de tirar. '+data.cost+' '+data.currency+
   ' · '+data.remaining+' uso(s) restantes. Usá ahora la acción o tirada indicada.');
 }
@@ -4510,6 +4517,7 @@ async function rollTechniqueAttack(campaignId,charId,index){
       media_url:sanitizeTechniqueMediaUrl(action.mediaUrl||action.media_url||'')||null
     });
     if(error){toast(error.message);return}
+    await renderCombatCampaign(campaignId);
     return;
   }
 
@@ -4524,6 +4532,7 @@ async function rollTechniqueAttack(campaignId,charId,index){
     media_url:sanitizeTechniqueMediaUrl(action.mediaUrl||action.media_url||'')||null
   });
   if(error){toast(error.message);return}
+  await renderCombatCampaign(campaignId);
 }
 
 

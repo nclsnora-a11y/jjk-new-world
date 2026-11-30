@@ -4080,7 +4080,15 @@ function combatExtraAbilitiesHtml(campaignId,ch){
   (active==='dominio'?' · mínimo 20 pies':'')+'</p>':'')+
  (remainRounds||remainActions?'<p class="muted"><b>Ritual en CD:</b> '+remainRounds+' rondas · '+remainActions+' acciones</p>':'')+
  gm+breakControl+rows+
+ (isAdmin?'<button type="button" class="secondary" onclick="gmResetCharacterExtraState(\''+campaignId+'\',\''+ch.id+'\')">GM: nuevo combate · reiniciar habilidades</button>':'')+
  '<small class="muted">Dominio sencillo exige permanecer inmóvil; sin técnica inversa la inversión requiere aprobación del GM. Los ataques instantáneos, la neutralización de conjuros y los golpes seguros no se adjudican automáticamente.</small></details>';
+}
+async function gmResetCharacterExtraState(campaignId,charId){
+ if(!isAdmin||!confirm('¿Empezó otro combate? Se cerrarán las habilidades activas y se reiniciarán los enfriamientos de este personaje, sin devolver EM.'))return;
+ const {error}=await sb.rpc('gm_reset_character_extra_state',{p_campaign:campaignId,p_character:charId});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ toast('Habilidades extras reiniciadas para el nuevo combate.');
 }
 async function combatConfigureSimpleDomain(campaignId,charId){
  const mode=document.getElementById('extra-mode-'+charId)?.value;

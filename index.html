@@ -3479,6 +3479,8 @@ let combatCustomTokenChannel=null;
 let combatDrawingChannel=null;
 let combatViewChannel=null;
 let combatAutoResistance=false;
+let combatActiveTurnCharacterId=null;
+let combatCurrentRound=1;
 let combatMapDrawings=[];
 let selectedCustomTokenId=null;
 let mapDrawTool='none';
@@ -3508,6 +3510,8 @@ async function loadCombatViewState(campaignId){
   if(error)throw error;
   const row=data?.[0]||null;
   combatAutoResistance=row?.auto_resistance===true;
+  combatActiveTurnCharacterId=row?.active_character_id||null;
+  combatCurrentRound=Math.max(1,Number(row?.round_number||1));
   if(row){
     const zones=sharedZones.filter(z=>z.campaign_id===campaignId);
     if(row.active_zone_id&&zones.some(z=>z.id===row.active_zone_id)){
@@ -3562,11 +3566,14 @@ function subscribeCombatView(campaignId){
       const nextZone=row.active_zone_id||null;
       const nextMap=row.active_map_id||null;
       const nextAutoResistance=row.auto_resistance===true;
+      const activeChanged=(row.active_character_id||null)!==combatActiveTurnCharacterId||Number(row.round_number||1)!==combatCurrentRound;
+      combatActiveTurnCharacterId=row.active_character_id||null;
+      combatCurrentRound=Math.max(1,Number(row.round_number||1));
       const autoResistanceChanged=nextAutoResistance!==combatAutoResistance;
       combatAutoResistance=nextAutoResistance;
       const zoneChanged=nextZone!==selectedCombatZoneId;
       const mapChanged=nextMap!==selectedCombatMapId;
-      if(!zoneChanged&&!mapChanged){if(autoResistanceChanged){const el=document.getElementById('combat-auto-resistance-status');if(el)el.textContent=combatAutoResistance?'ACTIVADA · se descuenta al mover':'DESACTIVADA · movimiento libre';const btn=document.getElementById('combat-auto-resistance-button');if(btn){btn.textContent=combatAutoResistance?'Desactivar resistencia automática':'Activar resistencia automática';btn.setAttribute('aria-pressed',String(combatAutoResistance));}}return;}
+      if(!zoneChanged&&!mapChanged){if(activeChanged){await renderCombatCampaign(campaignId);return}if(autoResistanceChanged){const el=document.getElementById('combat-auto-resistance-status');if(el)el.textContent=combatAutoResistance?'ACTIVADA · se descuenta al mover':'DESACTIVADA · movimiento libre';const btn=document.getElementById('combat-auto-resistance-button');if(btn){btn.textContent=combatAutoResistance?'Desactivar resistencia automática':'Activar resistencia automática';btn.setAttribute('aria-pressed',String(combatAutoResistance));}}return;}
 
       selectedCombatZoneId=nextZone;
       selectedCombatMapId=nextMap;
@@ -3714,8 +3721,10 @@ async function renderCombatCampaign(campaignId){
 
   const zoneName=selectedCombatZoneId?(zones.find(z=>z.id===selectedCombatZoneId)?.name||'Zona'):'Sin zona elegida';
   const resistanceToggle='<div class="combat-zone-selector"><label>Gasto de Resistencia por movimiento</label><div id="combat-auto-resistance-status" class="muted">'+(combatAutoResistance?'ACTIVADA · se descuenta al mover':'DESACTIVADA · movimiento libre')+'</div>'+(isAdmin?'<button id="combat-auto-resistance-button" class="secondary" type="button" aria-pressed="'+String(combatAutoResistance)+'" onclick="toggleCombatAutoResistance(\''+campaignId+'\')">'+(combatAutoResistance?'Desactivar resistencia automática':'Activar resistencia automática')+'</button>':'')+'</div>';
+  const activeName=chars.find(ch=>ch.id===combatActiveTurnCharacterId)?.sorcererName||'Sin turno asignado';
+  const turnSelector=isAdmin&&selectedCombatZoneId?'<div class="combat-zone-selector"><label>Turno activo · Ronda '+combatCurrentRound+'</label><select aria-label="Personaje en turno" onchange="combatSelectActiveTurn(\''+campaignId+'\',this.value)"><option value="">Sin turno asignado</option>'+chars.map(ch=>'<option value="'+esc(ch.id)+'" '+(combatActiveTurnCharacterId===ch.id?'selected':'')+'>'+esc(ch.sorcererName)+'</option>').join('')+'</select></div>':'<div class="combat-zone-selector"><label>Turno activo · Ronda '+combatCurrentRound+'</label><b>'+esc(activeName)+'</b></div>';
   const initiativeButton=isAdmin&&selectedCombatZoneId?'<button class="initiative-btn" id="roll-initiative-'+campaignId+'" onclick="rollCombatInitiative(\''+campaignId+'\')">🎲 Tirar iniciativa</button><button class="secondary" onclick="resetCombatReactions(\''+campaignId+'\')">🔄 Nueva ronda · Recuperar reacciones</button>':'';
-  root.innerHTML='<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">'+esc(camp.name)+'</h3><div class="muted">'+esc(zoneName)+' · '+chars.length+' personaje(s)'+(isAdmin?' · controles de GM activos':'')+'</div></div><div class="combat-top-actions">'+initiativeButton+resistanceToggle+zoneSelector+'</div></div>'+
+  root.innerHTML='<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">'+esc(camp.name)+'</h3><div class="muted">'+esc(zoneName)+' · '+chars.length+' personaje(s)'+(isAdmin?' · controles de GM activos':'')+'</div></div><div class="combat-top-actions">'+initiativeButton+turnSelector+resistanceToggle+zoneSelector+'</div></div>'+
     '<div class="combat-layout"><div>'+roster+'</div>'+combatRollChatHtml(campaignId)+'</div>'+
     combatMapSectionHtml(campaignId)+combatProgressAdminHtml(campaignId);
 
@@ -3850,6 +3859,53 @@ async function rollCombatInitiative(campaignId){
   }
 }
 
+
+function combatTurnPanelHtml(campaignId,ch,s,canRoll){
+ if(!canRoll)return '';
+ const move=!!s.turn_move_used,bonus=!!s.turn_bonus_used,main=Number(s.turn_main_used||0);
+ const reactionLeft=!s.reaction_used?'1':(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Extra':'0');
+ const status=combatActiveTurnCharacterId===ch.id?'· Tu turno':combatActiveTurnCharacterId?'· Fuera de turno':'· Sin turno asignado';
+ return '<div id="turn-panel-'+ch.id+'" style="margin:10px 0;padding:12px;border:1px solid #7775;border-radius:10px" onclick="event.stopPropagation()">'+
+  '<div style="font-weight:700;margin-bottom:7px">Sistema de turno '+status+'</div>'+
+  '<div class="muted" style="margin-bottom:10px">Movimiento: '+(move?'0':'1')+'/1 · Generales: '+Math.max(0,2-main)+'/2 · Adicional: '+(bonus?'0':'1')+'/1 · Reacción: '+reactionLeft+'</div>'+
+  '<div class="actions"><select id="turn-action-'+ch.id+'" aria-label="Elegí una acción de turno">'+
+    '<optgroup label="Movimiento gratis"><option value="mover">Moverse con Velocidad</option></optgroup>'+
+    '<optgroup label="Acciones generales"><option value="ataque_fisico:Fuerza">Ataque físico · Fuerza</option><option value="ataque_fisico:Agilidad">Ataque físico · Agilidad</option><option value="correr">Correr (moverse otra vez)</option><option value="tecnica">Técnica (registro manual)</option><option value="barrera">Crear barrera · Barreras</option><option value="finta">Finta (ventaja siguiente ataque físico)</option><option value="dominio">Expandir dominio · Barreras</option><option value="accion_general">Otra acción general</option></optgroup>'+
+    '<optgroup label="Acción adicional"><option value="analizar">Analizar con Inteligencia</option><option value="avisar">Hablar / avisar compañeros</option><option value="velo">Crear velo · Barreras</option></optgroup>'+
+    '<optgroup label="Reacción fuera de turno"><option value="reaccion_interponer">Interponerme en ataque</option><option value="reaccion_bloquear">Impedir huida rival</option><option value="reaccion_choque">Choque de dominio · Barreras</option><option value="reaccion_otro">Otra reacción defensiva</option></optgroup>'+
+  '</select><button type="button" onclick="registerCombatTurnAction(\''+campaignId+'\',\''+ch.id+'\')">Registrar acción</button></div>'+
+  '<small class="muted">Los recursos se recuperan en Nueva ronda. Las reacciones no sirven para atacar ni esquivar dos veces.</small>'+
+ '</div>';
+}
+async function refreshCombatTurnPanel(campaignId,charId){
+ await loadCombatStates(campaignId);
+ const ch=allCharacters.find(x=>x.id===charId),el=document.getElementById('turn-panel-'+charId);
+ if(ch&&el)el.outerHTML=combatTurnPanelHtml(campaignId,ch,combatStates.find(x=>x.character_id===charId)||{},isAdmin||ch.owner_id===currentUser?.id);
+}
+async function combatSelectActiveTurn(campaignId,charId){
+ if(!isAdmin)return;
+ const {error}=await sb.rpc('combat_select_active_turn',{p_campaign:campaignId,p_character:charId||null});
+ if(error){toast(error.message);return}
+ combatActiveTurnCharacterId=charId||null;
+ await renderCombatCampaign(campaignId);
+ toast(charId?'Turno asignado.':'Turno activo desactivado.');
+}
+async function registerCombatTurnAction(campaignId,charId){
+ const select=document.getElementById('turn-action-'+charId);if(!select)return;
+ const [kind,stat]=select.value.split(':');
+ const button=select.parentElement?.querySelector('button');if(button)button.disabled=true;
+ try{
+  const {data,error}=await sb.rpc('combat_take_turn_action',{p_campaign:campaignId,p_character:charId,p_kind:kind,p_stat:stat||null});
+  if(error)throw error;
+  await refreshCombatTurnPanel(campaignId,charId);
+  const ch=allCharacters.find(c=>c.id===charId);
+  if(Number(data?.roll)>0)await animateD20(Number(data.roll),ch?.sorcererName||'Personaje',data.message||kind);
+  const maintain=Number(data?.barrier_maintenance_em||0);
+  toast((data?.message||'Acción registrada')+(maintain?' · Mantener: '+maintain+' EM':''));
+ }catch(e){toast(e?.message||'No se pudo registrar la acción')}
+ finally{if(button&&button.isConnected)button.disabled=false}
+}
+
 function combatCharacterHtml(campaignId,ch){
   const s=combatStates.find(x=>x.character_id===ch.id)||{visible:true,hp_current:combatDefaultMax(ch,'Durabilidad'),hp_max:combatDefaultMax(ch,'Durabilidad'),ce_current:combatDefaultMax(ch,'Energía Maldita'),ce_max:combatDefaultMax(ch,'Energía Maldita'),durability_current:combatDefaultMax(ch,'Resistencia'),durability_max:combatDefaultMax(ch,'Resistencia'),special_bars:(Array.isArray(ch.specialBars)?ch.specialBars:[]).slice(0,2).map(b=>({...b,current:Number(b.max||100)}))};
   const stats=[...rollableStatNames.map(n=>[n,ch.currentStats?.[n]??ch.initialStats?.[n]??'—']),['Control EM',ch.control??'—']];
@@ -3882,11 +3938,12 @@ function combatCharacterHtml(campaignId,ch){
       (ch.photo?'<img class="combat-avatar" src="'+ch.photo+'" alt="">':'<div class="combat-avatar">術</div>')+
       '<div class="combat-char-title"><h3>'+esc(ch.sorcererName)+'</h3><div class="muted">'+esc(ch.grade||'Sin grado')+' · '+esc(sideLabel(ch))+'</div></div>'+
       combatInitiativeBadge(s)+
+      (combatActiveTurnCharacterId===ch.id?'<span class="side-pill">EN TURNO</span>':'')+
       '<span class="visibility-pill '+(s.visible?'on':'')+'">'+(s.visible?'Visible':(ch.owner_id===currentUser?.id&&!isAdmin?'Solo vos':'Oculto'))+'</span>'+
     '</div>'+
     '<div class="combat-bars" onclick="event.stopPropagation()">'+resource('Vida · DUR×50','hp',s.hp_current,s.hp_max,'❤')+resource('Energía Maldita · EM×50','ce',s.ce_current,s.ce_max,'🔥')+resource('Resistencia · RES×50','du',s.durability_current,s.durability_max,'🫁')+specialBars.map(specialResource).join('')+'</div>'+
     '<div class="combat-stats">'+statsHtml+'</div>'+
-    (canRoll?'<div class="combat-admin-row" onclick="event.stopPropagation()"><button class="secondary" '+((s.reaction_used&&(Number(ch.peculiarityId)!==81||Number(s.peculiarity_uses?.extra_reactions_used||0)>=1))?'disabled':'onclick="useCombatReaction(\''+campaignId+'\',\''+ch.id+'\')"')+'>'+(s.reaction_used?(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Reacción extra · quedan '+(1-Number(s.peculiarity_uses?.extra_reactions_used||0)):'Reacción usada · Próxima ronda'):'Usar reacción · 1 por ronda')+'</button></div>':'')+
+    combatTurnPanelHtml(campaignId,ch,s,canRoll)+
     combatQuickMenuHtml(campaignId,ch,canRoll)+
     (isAdmin?'<div class="combat-admin-row" onclick="event.stopPropagation()"><button class="secondary" onclick="toggleCombatVisibility(\''+campaignId+'\',\''+ch.id+'\')">'+(s.visible?'Ocultar para los demás':'Mostrar a todos')+'</button></div>':'')+
   '</article>';
@@ -3897,18 +3954,18 @@ function techniqueStatValue(ch,stat){
   return Number(ch.currentStats?.[stat]??ch.initialStats?.[stat]??0);
 }
 async function useCombatReaction(campaignId,characterId){
- const {error}=await sb.rpc('set_combat_reaction',{p_campaign:campaignId,p_character:characterId,p_used:true});
+ const {error}=await sb.rpc('combat_take_turn_action',{p_campaign:campaignId,p_character:characterId,p_kind:'reaccion_otro'});
  if(error){toast(error.message);return}
- await renderCombatCampaign(campaignId);
- toast('Reacción registrada. Percepción acelerada permite una reacción extra por ronda.');
+ await refreshCombatTurnPanel(campaignId,characterId);
+ toast('Reacción registrada fuera del turno.');
 }
 async function resetCombatReactions(campaignId){
  if(!isAdmin)return;
- if(!confirm('¿Terminó la ronda completa? Recuperar las reacciones de todos los participantes.'))return;
+ if(!confirm('¿Terminó la ronda completa? Se recuperan movimiento, dos acciones, acción adicional y reacciones de todos los participantes.'))return;
  const {error}=await sb.rpc('reset_combat_reactions',{p_campaign:campaignId});
  if(error){toast(error.message);return}
  await renderCombatCampaign(campaignId);
- toast('Nueva ronda: reacciones recuperadas.');
+ toast('Nueva ronda: movimiento, acciones y reacciones recuperadas.');
 }
 async function useCombatAwakening(campaignId,characterId,key){
  const ch=allCharacters.find(c=>c.id===characterId);

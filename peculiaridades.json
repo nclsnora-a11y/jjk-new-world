@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "probabilidades": {
     "comun": 49,
     "poco": 28,
@@ -53,7 +52,7 @@
     {
       "id": 26,
       "rareza": "comun",
-      "nombre": "Reflejos naturales",
+      "nombre": "Velocidad natural (reflejos naturales)",
       "efecto": "+1 Velocidad permanente"
     },
     {
@@ -120,7 +119,7 @@
       "id": 32,
       "rareza": "poco",
       "nombre": "Recuperación acelerada",
-      "efecto": "Recupera 5 Resistencia al comenzar turno"
+      "efecto": "Recupera 10 Resistencia al comenzar turno"
     },
     {
       "id": 33,
@@ -186,7 +185,7 @@
       "id": 15,
       "rareza": "rara",
       "nombre": "Instinto defensivo",
-      "efecto": "Repite una esquiva fallida por combate"
+      "efecto": "Repite una esquiva fallida, 3 usos por combate"
     },
     {
       "id": 38,
@@ -287,7 +286,7 @@
     {
       "id": 45,
       "rareza": "epica",
-      "nombre": "Energía Maldita incandescente",
+      "nombre": "Energía Maldita Aspera (incandescente)",
       "efecto": "+5d8 al primer impacto reforzado con EM por turno"
     },
     {
@@ -347,20 +346,20 @@
     {
       "id": 67,
       "rareza": "epica",
-      "nombre": "Descarga refleja",
-      "efecto": "Reacción ante golpe: 4d8 eléctrico de vuelta; no cancela daño, 1 por ronda"
+      "nombre": "Descarga refleja Reacción",
+      "efecto": "Ante un golpe, reacción: devuelve 4d8 eléctrico; no cancela el daño recibido, 1 por ronda"
     },
     {
       "id": 70,
       "rareza": "epica",
       "nombre": "Compresión de energía",
-      "efecto": "Desventaja al ataque pero +6d10 si impacta, 1 por combate"
+      "efecto": "Desventaja al ataque con reforzamiento pero +6d10 si impacta, 1 por combate"
     },
     {
       "id": 72,
       "rareza": "epica",
       "nombre": "Presión abrumadora",
-      "efecto": "Acción adicional; duelo Control EM; desventaja próximo ataque rival contra vos; 2 usos"
+      "efecto": "Acción adicional: duelo de CEM; si ganás, el enemigo tira con desventaja su próximo ataque; si perdés, la desventaja es tuya. 2 usos"
     },
     {
       "id": 75,
@@ -372,31 +371,25 @@
       "id": 78,
       "rareza": "epica",
       "nombre": "Rebote de impacto",
-      "efecto": "Reacción contra golpe: devuelve mitad del daño recibido, máx 50, 1 por ronda"
+      "efecto": "Reacción contra golpe: devuelve la mitad del daño recibido, máximo 50, 2 usos"
     },
     {
       "id": 79,
       "rareza": "epica",
       "nombre": "Visión muscular",
-      "efecto": "+3 esquiva durante 2 rondas, 1 uso"
+      "efecto": "+3 para esquivar durante 2 rondas, 2 usos"
+    },
+    {
+      "id": 82,
+      "rareza": "epica",
+      "nombre": "Desplazamiento instantáneo",
+      "efecto": "Dos veces por combate mueve 20 pies gratis, puede usar reacción"
     },
     {
       "id": 20,
       "rareza": "legendaria",
-      "nombre": "Energía Maldita electrificada",
-      "efecto": "+3d8 eléctrico al primer golpe reforzado con EM por turno, ventaja contra eléctrico"
-    },
-    {
-      "id": 21,
-      "rareza": "legendaria",
-      "nombre": "Cuatro brazos",
-      "efecto": "+2 Fuerza permanente y puede hacer sellos con manos libres"
-    },
-    {
-      "id": 22,
-      "rareza": "legendaria",
-      "nombre": "Dos bocas",
-      "efecto": "+2 Control EM permanente y cánticos simultáneos"
+      "nombre": "Propiedad de EM de Kashino",
+      "efecto": "Se habla con DM para su uso. Energía Maldita electrificada: +3d8 eléctrico al primer golpe reforzado con EM por turno, ventaja contra eléctrico"
     },
     {
       "id": 23,
@@ -405,40 +398,34 @@
       "efecto": "+5 Control EM permanente y técnicas cuestan 20% menos EM"
     },
     {
-      "id": 51,
-      "rareza": "legendaria",
-      "nombre": "Energía Maldita devastadora",
-      "efecto": "+6d10 al primer impacto de técnica por turno"
-    },
-    {
       "id": 52,
       "rareza": "legendaria",
-      "nombre": "Corazón inmortal",
+      "nombre": "Corazón Voluntad Inmortal",
       "efecto": "Al caer a 0 PV permanece en 50 PV, 1 uso por combate"
     },
     {
       "id": 53,
       "rareza": "legendaria",
       "nombre": "Regeneración monstruosa",
-      "efecto": "Recupera 20 PV por turno mientras siga consciente"
+      "efecto": "Recupera 20 PV por turno mientras siga consciente y no le hagan daño durante esa ronda"
     },
     {
       "id": 54,
       "rareza": "legendaria",
-      "nombre": "Cuerpo perfecto",
-      "efecto": "+3 Fuerza +3 Agilidad +3 Durabilidad permanentes"
+      "nombre": "Cuerpo Vasija perfecta",
+      "efecto": "+3 Fuerza, +3 Agilidad y +3 Durabilidad permanentes; puede consumir un objeto maldito y aprender a usar su técnica"
     },
     {
       "id": 55,
       "rareza": "legendaria",
       "nombre": "Energía Maldita primordial",
-      "efecto": "+5 Energía Maldita y +3 Control EM permanentes"
+      "efecto": "+6 Energía Maldita y +3 Control EM permanentes"
     },
     {
       "id": 56,
       "rareza": "legendaria",
       "nombre": "Adaptación defensiva",
-      "efecto": "Tras recibir daño reduce en 20 siguientes ataques del mismo rival"
+      "efecto": "Tras recibir daño de un mismo ataque específico, reduce el próximo daño un 10%, después un 20% y así hasta un máximo del 50%"
     },
     {
       "id": 57,
@@ -468,7 +455,49 @@
       "id": 81,
       "rareza": "legendaria",
       "nombre": "Percepción acelerada",
-      "efecto": "Dos reacciones extra por combate"
+      "efecto": "Dos Una reacción extra por ronda (no es acumulable con la misma)"
+    },
+    {
+      "id": 83,
+      "rareza": "legendaria",
+      "nombre": "Gemelo Consumido",
+      "efecto": "Tiene 4 brazos (+5 de Fuerza y puede hacer sellos libremente), 2 bocas (cánticos simultáneos sin interrupción) y 4 ojos (ventaja en tiradas de análisis visual). El PDF también indica: «Cuatro brazos: +2 Fuerza permanente y puede hacer sellos con manos libres. Dos bocas: +2 Control EM permanente y cánticos simultáneos»."
+    },
+    {
+      "id": 84,
+      "rareza": "legendaria",
+      "nombre": "Los Seis Ojos",
+      "efecto": "+8 Control EM permanente, +5 Barreras y técnicas cuestan 75% menos EM. Se activan y desactivan con acción adicional. Tras 4 turnos activos, tirar 1d20: con menos de 10 todas las tiradas tienen desventaja. Cada 2 turnos extra volver a tirar; si sale menos de 10, triple desventaja y así sucesivamente. Para eliminar las desventajas hay que mantenerlos desactivados tantos turnos como estuvieron activos. Si se tiene RCT, las desventajas se eliminan."
+    },
+    {
+      "id": 85,
+      "rareza": "legendaria",
+      "nombre": "Restriction Física",
+      "efecto": "0 en todo lo relacionado con EM, pero +12 en todas las estadísticas físicas"
+    },
+    {
+      "id": 86,
+      "rareza": "legendaria",
+      "nombre": "Restriction de EM (Yuta)",
+      "efecto": "Máximo 3 Fuerza, máximo 8 Agilidad y Velocidad, pero +12 Energía Maldita"
+    },
+    {
+      "id": 87,
+      "rareza": "legendaria",
+      "nombre": "Restriction de EM (Mechamaru)",
+      "efecto": "+10 Control EM, +10 Barreras (doble de rango), puede recuperar 50% de EM y duplicar el rango de su técnica, pero tiene 1 en todas las estadísticas físicas"
+    },
+    {
+      "id": 88,
+      "rareza": "legendaria",
+      "nombre": "Apostador Sin Descanso",
+      "efecto": "Puede volver a tirar una tirada fallida una vez por ronda"
+    },
+    {
+      "id": 89,
+      "rareza": "legendaria",
+      "nombre": "Mitad Maldición",
+      "efecto": "Puede curarse con EM sin necesidad de RCT, no muere de vejez, +3 en todo lo relacionado con EM y tiene Sangre venenosa"
     }
   ]
 }

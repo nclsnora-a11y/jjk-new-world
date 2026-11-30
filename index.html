@@ -3511,6 +3511,8 @@ let combatTurnIsHidden=false;
 let combatCurrentRound=1;
 let combatDomainClash=null;
 let combatBarriers=[];
+let combatExtraStates=[];
+let combatExtraPermissions=[];
 let combatMapDrawings=[];
 let selectedCustomTokenId=null;
 let mapDrawTool='none';
@@ -3736,7 +3738,7 @@ async function renderCombatCampaign(campaignId){
       if(isAdmin)await saveCombatViewState(campaignId,selectedCombatZoneId,null);
     }
     await ensureCombatStates(campaignId);
-    await loadCombatBarriers(campaignId);
+    await Promise.all([loadCombatBarriers(campaignId),loadCombatExtraStates(campaignId)]);
     await loadCombatRolls(campaignId);
     if(isAdmin){
       const clash=await sb.from('combat_domain_clashes').select('*').eq('campaign_id',campaignId).maybeSingle();
@@ -3912,6 +3914,17 @@ async function rollCombatInitiative(campaignId){
 
 
 
+async function loadCombatExtraStates(campaignId){
+ const [states,permissions]=await Promise.all([
+  sb.from('combat_extra_states').select('*').eq('campaign_id',campaignId),
+  sb.from('character_extra_permissions').select('*')
+ ]);
+ if(states.error)throw states.error;
+ if(permissions.error)throw permissions.error;
+ combatExtraStates=states.data||[];
+ combatExtraPermissions=permissions.data||[];
+ return combatExtraStates;
+}
 async function loadCombatBarriers(campaignId){
  const {data,error}=await sb.from('combat_barriers').select('*')
    .eq('campaign_id',campaignId).eq('active',true).order('created_at',{ascending:true});
@@ -3995,7 +4008,7 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  '</div>';
 }
 async function refreshCombatTurnPanel(campaignId,charId){
- await Promise.all([loadCombatStates(campaignId),loadCombatBarriers(campaignId)]);
+ await Promise.all([loadCombatStates(campaignId),loadCombatBarriers(campaignId),loadCombatExtraStates(campaignId)]);
  const ch=allCharacters.find(x=>x.id===charId),el=document.getElementById('turn-panel-'+charId);
  if(ch&&el){
    const barrierOpen=!!el.querySelector('details[open]');

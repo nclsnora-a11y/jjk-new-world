@@ -3965,7 +3965,11 @@ function combatQuickMenuHtml(campaignId,ch,canRoll){
   const directIds=[12,47,64,71,77];
   const maxPecUses=([71,77].includes(pid)?2:1);
   const usedPec=Number(combatState?.peculiarity_uses?.['action_'+pid]||0);
-  const peculiarityCombatAction=pec?'<div class="quick-passive-item"><b>✨ '+esc(pec.nombre)+'</b><div style="font-size:12px;margin:6px 0">'+esc(pec.efecto)+'</div>'+(directIds.includes(pid)?'<button class="combat-technique-btn" '+(!canRoll||usedPec>=maxPecUses?'disabled':'onclick="activateCombatPeculiarity(\''+campaignId+'\',\''+ch.id+'\')"')+'>Activar peculiaridad ('+(maxPecUses-usedPec)+'/'+maxPecUses+')</button>':'<small class="muted">Efecto pasivo o condicionado por una acción.</small>')+'</div>':'';
+  const sixEyesState=combatState?.peculiarity_uses||{};
+  const sixEyesActive=!!sixEyesState.six_eyes_active;
+  const sixEyesRest=Number(sixEyesState.six_eyes_rest||0);
+  const sixEyesButton=pid===84?'<div style="margin-top:10px"><button type="button" class="combat-technique-btn" '+(!canRoll||(!sixEyesActive&&sixEyesRest>0)?'disabled':'onclick="toggleSixEyes(\''+campaignId+'\',\''+ch.id+'\')"')+'>'+(sixEyesActive?'Desactivar Los Seis Ojos':'Activar Los Seis Ojos')+'</button><small style="display:block;margin-top:6px">Rondas activos: '+Number(sixEyesState.six_eyes_turns||0)+' · Descanso: '+sixEyesRest+' · Desventajas: '+Number(sixEyesState.six_eyes_disadvantage||0)+'</small></div>':'';
+  const peculiarityCombatAction=pec?'<div class="quick-passive-item"><b>✨ '+esc(pec.nombre)+'</b><div style="font-size:12px;margin:6px 0">'+esc(pec.efecto)+'</div>'+(directIds.includes(pid)?'<button class="combat-technique-btn" '+(!canRoll||usedPec>=maxPecUses?'disabled':'onclick="activateCombatPeculiarity(\''+campaignId+'\',\''+ch.id+'\')"')+'>Activar peculiaridad ('+(maxPecUses-usedPec)+'/'+maxPecUses+')</button>':'<small class="muted">Efecto pasivo o condicionado por una acción.</small>')+sixEyesButton+'</div>':'';
   return '<div class="combat-quick-menu hidden" id="quick-menu-'+ch.id+'" onclick="event.stopPropagation()">'+
     '<div class="combat-quick-nav">'+
       '<button class="combat-quick-tab active" id="quick-tab-tech-'+ch.id+'" onclick="showCombatQuickTab(\''+ch.id+'\',\'tech\')"><span class="qicon">✦</span><span>Técnica</span></button>'+
@@ -3979,6 +3983,20 @@ function combatQuickMenuHtml(campaignId,ch,canRoll){
     '<div class="combat-quick-panel hidden" id="quick-panel-actions-'+ch.id+'"><div class="quick-action-list">'+peculiarityCombatAction+awakeningActions+'</div></div>'+
     '<div class="combat-quick-panel hidden" id="quick-panel-passives-'+ch.id+'"><div class="quick-passive-list">'+passiveHtml+'</div></div>'+
   '</div>';
+}
+async function toggleSixEyes(campaignId,charId){
+  const {data,error}=await sb.rpc('toggle_six_eyes',{p_campaign:campaignId,p_character:charId});
+  if(error){toast(error.message);return}
+  toast(data?.message||'Estado de Los Seis Ojos actualizado.');
+  await renderCombatCampaign(campaignId);
+}
+function combatD20WithPeculiarity(charId){
+  const ch=allCharacters.find(c=>c.id===charId);
+  const st=combatStates.find(s=>s.character_id===charId);
+  const level=Number(ch?.peculiarityId)===84?Math.max(0,Math.min(7,Number(st?.peculiarity_uses?.six_eyes_disadvantage||0))):0;
+  let die=21;
+  for(let i=0;i<=level;i++)die=Math.min(die,Math.floor(Math.random()*20)+1);
+  return die;
 }
 function toggleCombatQuickMenu(charId){
   const menu=document.getElementById('quick-menu-'+charId);if(!menu)return;
@@ -4007,9 +4025,9 @@ async function rollTechniqueAttack(campaignId,charId,index){
   const actionStat=action.stat||'';
   const noRoll=actionStat==='Sin tirada';
   if(!noRoll&&actionStat!=='Control EM'&&!rollableStatNames.includes(actionStat)){toast('Este uso necesita una estadística de tirada válida. Editalo en Mis personajes.');return}
-  const reduction=ch.peculiarityId===84?0.75:ch.peculiarityId===23?0.20:ch.peculiarityId===8?0.10:0;
-  const cost=Math.max(0,Math.ceil(Number(action.cost||0)*(1-reduction)));
   const state=combatStates.find(s=>s.character_id===charId);
+  const reduction=(ch.peculiarityId===84&&state?.peculiarity_uses?.six_eyes_active)?0.75:ch.peculiarityId===23?0.20:ch.peculiarityId===8?0.10:0;
+  const cost=Math.max(0,Math.ceil(Number(action.cost||0)*(1-reduction)));
   if(cost>0){
     if(!state){toast('No hay estado de combate cargado para este personaje.');return}
     if(Number(state.ce_current)<cost){toast('No tenés suficiente Energía Maldita para usar '+action.name+'.');return}
@@ -4028,7 +4046,7 @@ async function rollTechniqueAttack(campaignId,charId,index){
   }
 
   const bonus=techniqueStatValue(ch,action.stat||'Control EM');
-  const die=Math.floor(Math.random()*20)+1,total=die+bonus;
+  const die=combatD20WithPeculiarity(charId),total=die+bonus;
   await animateD20(die,ch.sorcererName,action.name+' · Ataque');
 
   if(cost>0&&!(await chargeTechniqueCost(campaignId,charId,index)))return;
@@ -4308,7 +4326,7 @@ async function rollCombatStat(campaignId,charId,statName,bonus){
   const ch=allCharacters.find(c=>c.id===charId);
   if(!ch)return;
   if(!isAdmin&&ch.owner_id!==currentUser.id){toast('Solo podés tirar estadísticas de tus personajes.');return}
-  const die=Math.floor(Math.random()*20)+1,total=die+Number(bonus);
+  const die=combatD20WithPeculiarity(charId),total=die+Number(bonus);
   await animateD20(die,ch.sorcererName,statName);
   const {error}=await sb.from('combat_rolls').insert({campaign_id:campaignId,character_id:charId,rolled_by:currentUser.id,stat_name:statName,die_result:die,stat_bonus:Number(bonus),total});
   if(error){toast(error.message);return}

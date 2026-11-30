@@ -3497,6 +3497,7 @@ let combatDrawingChannel=null;
 let combatViewChannel=null;
 let combatAutoResistance=false;
 let combatActiveTurnCharacterId=null;
+let combatTurnIsHidden=false;
 let combatCurrentRound=1;
 let combatDomainClash=null;
 let combatMapDrawings=[];
@@ -3528,7 +3529,13 @@ async function loadCombatViewState(campaignId){
   if(error)throw error;
   const row=data?.[0]||null;
   combatAutoResistance=row?.auto_resistance===true;
+  combatTurnIsHidden=row?.gm_hidden_turn===true;
   combatActiveTurnCharacterId=row?.active_character_id||null;
+  if(isAdmin&&row?.gm_hidden_turn){
+    const privateTurn=await sb.rpc('gm_get_combat_active_turn',{p_campaign:campaignId});
+    if(privateTurn.error)throw privateTurn.error;
+    combatActiveTurnCharacterId=privateTurn.data||null;
+  }
   combatCurrentRound=Math.max(1,Number(row?.round_number||1));
   if(row){
     const zones=sharedZones.filter(z=>z.campaign_id===campaignId);
@@ -3584,8 +3591,16 @@ function subscribeCombatView(campaignId){
       const nextZone=row.active_zone_id||null;
       const nextMap=row.active_map_id||null;
       const nextAutoResistance=row.auto_resistance===true;
-      const activeChanged=(row.active_character_id||null)!==combatActiveTurnCharacterId||Number(row.round_number||1)!==combatCurrentRound;
-      combatActiveTurnCharacterId=row.active_character_id||null;
+      const nextHidden=row.gm_hidden_turn===true;
+      let nextActive=row.active_character_id||null;
+      if(isAdmin&&nextHidden){
+        const privateTurn=await sb.rpc('gm_get_combat_active_turn',{p_campaign:campaignId});
+        if(privateTurn.error){console.error(privateTurn.error);return}
+        nextActive=privateTurn.data||null;
+      }
+      const activeChanged=nextActive!==combatActiveTurnCharacterId||nextHidden!==combatTurnIsHidden||Number(row.round_number||1)!==combatCurrentRound;
+      combatActiveTurnCharacterId=nextActive;
+      combatTurnIsHidden=nextHidden;
       combatCurrentRound=Math.max(1,Number(row.round_number||1));
       const autoResistanceChanged=nextAutoResistance!==combatAutoResistance;
       combatAutoResistance=nextAutoResistance;
@@ -3744,7 +3759,7 @@ async function renderCombatCampaign(campaignId){
 
   const zoneName=selectedCombatZoneId?(zones.find(z=>z.id===selectedCombatZoneId)?.name||'Zona'):'Sin zona elegida';
   const resistanceToggle='<div class="combat-zone-selector"><label>Gasto de Resistencia por movimiento</label><div id="combat-auto-resistance-status" class="muted">'+(combatAutoResistance?'ACTIVADA · se descuenta al mover':'DESACTIVADA · movimiento libre')+'</div>'+(isAdmin?'<button id="combat-auto-resistance-button" class="secondary" type="button" aria-pressed="'+String(combatAutoResistance)+'" onclick="toggleCombatAutoResistance(\''+campaignId+'\')">'+(combatAutoResistance?'Desactivar resistencia automática':'Activar resistencia automática')+'</button>':'')+'</div>';
-  const activeName=chars.find(ch=>ch.id===combatActiveTurnCharacterId)?.sorcererName||'Sin turno asignado';
+  const activeName=chars.find(ch=>ch.id===combatActiveTurnCharacterId)?.sorcererName||(combatTurnIsHidden?'Turno del GM':'Sin turno asignado');
   const turnSelector=isAdmin&&selectedCombatZoneId?'<div class="combat-zone-selector"><label>Turno activo · Ronda '+combatCurrentRound+'</label><select aria-label="Personaje en turno" onchange="combatSelectActiveTurn(\''+campaignId+'\',this.value)"><option value="">Sin turno asignado</option>'+chars.map(ch=>'<option value="'+esc(ch.id)+'" '+(combatActiveTurnCharacterId===ch.id?'selected':'')+'>'+esc(ch.sorcererName)+'</option>').join('')+'</select></div>':'<div class="combat-zone-selector"><label>Turno activo · Ronda '+combatCurrentRound+'</label><b>'+esc(activeName)+'</b></div>';
   const initiativeButton=isAdmin&&selectedCombatZoneId?'<button class="initiative-btn" id="roll-initiative-'+campaignId+'" onclick="rollCombatInitiative(\''+campaignId+'\')">🎲 Tirar iniciativa</button><button class="secondary" onclick="resetCombatReactions(\''+campaignId+'\')">🔄 Nueva ronda · Recuperar reacciones</button>':'';
   root.innerHTML='<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">'+esc(camp.name)+'</h3><div class="muted">'+esc(zoneName)+' · '+chars.length+' personaje(s)'+(isAdmin?' · controles de GM activos':'')+'</div></div><div class="combat-top-actions">'+initiativeButton+turnSelector+resistanceToggle+zoneSelector+'</div></div>'+
@@ -3922,7 +3937,7 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  if(!canRoll)return '';
  const move=!!s.turn_move_used,bonus=!!s.turn_bonus_used,main=Number(s.turn_main_used||0);
  const reactionLeft=!s.reaction_used?'1':(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Extra':'0');
- const status=combatActiveTurnCharacterId===ch.id?'· Tu turno':combatActiveTurnCharacterId?'· Fuera de turno':'· Sin turno asignado';
+ const status=combatActiveTurnCharacterId===ch.id?'· Tu turno':(combatActiveTurnCharacterId||combatTurnIsHidden)?'· Fuera de turno':'· Sin turno asignado';
  return '<div id="turn-panel-'+ch.id+'" style="margin:10px 0;padding:12px;border:1px solid #7775;border-radius:10px" onclick="event.stopPropagation()">'+
   '<div style="font-weight:700;margin-bottom:7px">Sistema de turno '+status+'</div>'+
   '<div class="muted" style="margin-bottom:10px">Movimiento: '+(move?'0':'1')+'/1 · Generales: '+Math.max(0,2-main)+'/2 · Adicional: '+(bonus?'0':'1')+'/1 · Reacción: '+reactionLeft+'</div>'+

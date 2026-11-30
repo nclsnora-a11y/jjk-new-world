@@ -4118,6 +4118,10 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  const smallUsed=Number(s.barrier_small_uses||0);
  const reactionLeft=!s.reaction_used?'1':(Number(ch.peculiarityId)===81&&Number(s.peculiarity_uses?.extra_reactions_used||0)<1?'Extra':'0');
  const pendingBlock=Math.max(0,Number(s.peculiarity_uses?.block_pending||0));
+ const awakenPending=s.peculiarity_uses?.awakening_pending||null;
+ const specialRes=awakeningDefinitions.find(d=>d.key==='resistencia') && (ch.passives||[]).some(p=>p.category==='Despertar'&&p.awakeningKey==='resistencia')
+   && Number(ch.currentStats?.Resistencia||0)>=6 && combatCurrentRound>=2 && combatCurrentRound%2===0
+   && Number(s.hp_current||0)>0 && Number(s.awakening_uses?.resistencia_free_round||0)!==combatCurrentRound;
  const status=combatActiveTurnCharacterId===ch.id?'· Tu turno':(combatActiveTurnCharacterId||combatTurnIsHidden)?'· Fuera de turno':'· Sin turno asignado';
  const defenses=combatBarriers.filter(x=>x.character_id===ch.id&&x.active);
  const activeBarriers=defenses.map(x=>
@@ -4134,11 +4138,13 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
   '<div style="font-weight:700;margin-bottom:7px">Sistema de turno '+status+'</div>'+
   '<div class="muted" style="margin-bottom:10px">Movimiento: '+(move?'0':'1')+'/1 · Generales: '+Math.max(0,2-main)+'/2 · Adicional: '+(bonus?'0':'1')+'/1 · Reacción: '+reactionLeft+'</div>'+
   (pendingBlock?'<div class="muted" style="margin-bottom:8px"><b>🛡️ Bloqueo preparado:</b> resta '+pendingBlock+' al próximo daño cargado con «− Restar» de Vida.</div>':'')+
+  (awakenPending?'<div class="muted" style="margin-bottom:8px"><b>⚡ Despertar declarado:</b> '+esc(awakenPending.key)+' '+esc(awakenPending.mode||'')+' · realizá la tirada correspondiente antes de cualquier otra acción.</div>':'')+
+  (specialRes?'<div class="muted" style="margin-bottom:8px"><b>⚡ Resistencia:</b> podés correr una vez sin gastar acción general esta ronda (si seguís consciente).</div>':'')+
   '<div class="actions"><select id="turn-action-'+ch.id+'" aria-label="Elegí una acción de turno">'+
     '<optgroup label="Movimiento gratis"><option value="mover">Moverse con Velocidad</option></optgroup>'+
-    '<optgroup label="Acciones generales"><option value="ataque_fisico:Fuerza">Ataque físico · Fuerza</option><option value="ataque_fisico:Agilidad">Ataque físico · Agilidad</option><option value="reforzar_ataque">Ataque reforzado · d20+Fuerza+CEM · daño igual al total, cuesta la mitad en EM</option><option value="recuperar_em">Recuperar 10 EM</option><option value="recuperar_resistencia">Recuperar 15 Resistencia</option><option value="correr">Correr (moverse otra vez)</option><option value="tecnica">Técnica (registro manual)</option><option value="finta">Finta (ventaja siguiente ataque físico)</option><option value="dominio">Expandir dominio · Barreras</option><option value="accion_general">Otra acción general</option></optgroup>'+
+    '<optgroup label="Acciones generales"><option value="ataque_fisico:Fuerza">Ataque físico · Fuerza</option><option value="ataque_fisico:Agilidad">Ataque físico · Agilidad</option><option value="reforzar_ataque">Ataque reforzado · d20+Fuerza+CEM · daño igual al total, cuesta la mitad en EM</option><option value="recuperar_em">Recuperar 10 EM</option><option value="recuperar_resistencia">Recuperar 15 Resistencia</option><option value="correr">Correr (moverse otra vez; gratis cada 2 turnos con Despertar de Resistencia)</option><option value="tecnica">Técnica (registro manual)</option><option value="finta">Finta (ventaja siguiente ataque físico)</option><option value="dominio">Expandir dominio · Barreras</option><option value="accion_general">Otra acción general</option></optgroup>'+
     '<optgroup label="Acción adicional"><option value="analizar">Analizar con Inteligencia</option><option value="avisar">Hablar / avisar compañeros</option><option value="recuperar_em_extra">Recuperar 5 EM</option></optgroup>'+
-    '<optgroup label="Reacción fuera de turno"><option value="reaccion_bloqueo">Bloquear/Tanquear · d20+Durabilidad</option><option value="reaccion_interponer">Interponerme en ataque</option><option value="reaccion_bloquear">Impedir huida rival</option><option value="reaccion_choque">Choque de dominio · Barreras</option><option value="reaccion_otro">Otra reacción defensiva</option></optgroup>'+
+    '<optgroup label="Reacción fuera de turno"><option value="reaccion_esquiva">Esquivar · Agilidad (reacción)</option><option value="reaccion_bloqueo">Bloquear/Tanquear · d20+Durabilidad</option><option value="reaccion_interponer">Interponerme en ataque</option><option value="reaccion_bloquear">Impedir huida rival</option><option value="reaccion_choque">Choque de dominio · Barreras</option><option value="reaccion_otro">Otra reacción defensiva</option></optgroup>'+
   '</select><button type="button" onclick="registerCombatTurnAction(\''+campaignId+'\',\''+ch.id+'\')">Registrar acción</button></div>'+
   '<details style="margin-top:11px"><summary>🔰 Barreras y velos · '+(hasTechnique?'Con técnica · pequeñas '+smallUsed+'/3':'Sin técnica · barrera normal o de reacción')+'</summary>'+
     gmControls+
@@ -4151,6 +4157,8 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
     '<div style="margin-top:8px"><b>Barreras activas</b>'+(activeBarriers||'<div class="muted">No hay barreras para mantener.</div>')+'</div>'+
   '</details>'+
   combatExtraAbilitiesHtml(campaignId,ch)+
+  '<div class="actions"><button type="button" class="secondary" onclick="combatRollAwakenedIntelligence(\''+campaignId+'\',\''+ch.id+'\')">Tirada con Inteligencia declarada (sin gastar otra acción)</button>'+
+    (isAdmin?'<button type="button" class="secondary" onclick="gmResetAwakeningCombatUses(\''+campaignId+'\',\''+ch.id+'\')">GM: Nuevo combate · restaurar Despertares</button>':'')+'</div>'+
   '<small class="muted">Los recursos se recuperan en Nueva ronda. Bloquear consume reacción y resta el d20+Durabilidad al próximo daño recibido.</small>'+
  '</div>';
 }
@@ -4212,6 +4220,31 @@ async function gmResetBarrierCombatLimit(campaignId,charId){
  toast('Límite de barreras pequeñas reiniciado para el nuevo combate.');
 }
 
+async function combatRollAwakenedIntelligence(campaignId,charId){
+ const state=combatStates.find(x=>x.character_id===charId);
+ if(state?.peculiarity_uses?.awakening_pending?.key!=='inteligencia'){
+  toast('Primero declarás Despertar de Inteligencia en Acciones, eligiendo qué estadística reemplaza.');
+  return;
+ }
+ const {data,error}=await sb.rpc('combat_take_turn_action',{p_campaign:campaignId,p_character:charId,p_kind:'tirada_inteligencia'});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ if(Number(data?.roll)>0)await animateD20(Number(data.roll),allCharacters.find(c=>c.id===charId)?.sorcererName||'Personaje',data.message||'Inteligencia');
+ toast((data?.message||'Tirada')+': '+data.total);
+}
+async function gmResetAwakeningCombatUses(campaignId,charId){
+ if(!isAdmin||!confirm('¿Comenzó otro combate? Se reinician los usos de Despertares, sin devolver EM o RE gastada.'))return;
+ const {error}=await sb.rpc('gm_reset_awakening_combat_uses',{p_campaign:campaignId,p_character:charId});
+ if(error){toast(error.message);return}
+ await renderCombatCampaign(campaignId);
+ toast('Despertares listos para un combate nuevo.');
+}
+async function combatEndAwakenedTechnique(campaignId,charId,index){
+ const {error}=await sb.rpc('combat_end_awakened_technique',{p_campaign:campaignId,p_character:charId,p_index:index});
+ if(error){toast(error.message);return}
+ await renderCombatCampaign(campaignId);
+ toast('El alcance adicional terminó para esta técnica.');
+}
 async function registerCombatTurnAction(campaignId,charId){
  const select=document.getElementById('turn-action-'+charId);if(!select)return;
  const [kind,stat]=select.value.split(':');

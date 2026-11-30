@@ -4352,6 +4352,7 @@ async function activateCombatPeculiarity(campaignId,charId){
 function combatQuickMenuHtml(campaignId,ch,canRoll){
   const actions=Array.isArray(ch.techniqueActions)?ch.techniqueActions:[];
   const allPassives=Array.isArray(ch.passives)?ch.passives:[];
+  const combatState=combatStates.find(st=>st.character_id===ch.id&&st.campaign_id===campaignId);
   const awakenings=allPassives.filter(p=>p.category==='Despertar');
   const passives=allPassives.filter(p=>p.category!=='Despertar');
   const techniqueButtons=actions.length?actions.map((a,i)=>{
@@ -4362,6 +4363,7 @@ function combatQuickMenuHtml(campaignId,ch,canRoll){
     const validRoll=stat==='Control EM'||rollableStatNames.includes(stat);
     const damageDice=parseDiceExpressionFlexible(a.damage||'');
     const note=[a.effect,a.description].filter(Boolean).join(' · ');
+    const extraRange=combatState?.peculiarity_uses?.awakening_range?.[String(i)];
     return '<details class="quick-tech-item">'+
       '<summary>'+esc(a.name||'Uso de técnica')+'</summary>'+
       (note?'<div class="quick-tech-note">'+esc(note)+'</div>':'')+
@@ -4370,10 +4372,10 @@ function combatQuickMenuHtml(campaignId,ch,canRoll){
         '<button class="combat-technique-btn" '+(canRoll&&(validRoll||noRoll)?'onclick="event.preventDefault();event.stopPropagation();rollTechniqueAttack(\''+campaignId+'\',\''+ch.id+'\','+i+')"':'disabled')+'>'+(noRoll?'Usar':'Ataque'+(validRoll?' · d20+'+bonus:''))+(cost?' · '+cost+' EM':'')+'</button>'+
         (damageDice?'<button class="combat-technique-btn secondary" '+(canRoll?'onclick="event.preventDefault();event.stopPropagation();rollTechniqueDamage(\''+campaignId+'\',\''+ch.id+'\','+i+')"':'disabled')+'>Daño · '+esc(damageDice.expression)+'</button>':'')+
       '</div>'+
+      (extraRange?'<div class="muted" style="font-size:12px;margin-top:7px">⚡ Alcance adicional activo: +'+Number(extraRange.bonus_ft||0)+' pies ('+esc(extraRange.mode==='melee'?'melee':'distancia')+'). <button type="button" class="secondary" onclick="combatEndAwakenedTechnique(\''+campaignId+'\',\''+ch.id+'\','+i+')">Desactivar técnica / perder efecto</button></div>':'')+
     '</details>';
   }).join(''):'<span class="muted">Sin usos de técnica configurados.</span>';
   const passiveHtml=passives.length?passives.map(p=>'<div class="quick-passive-item"><b>'+esc((p.category?p.category+' — ':'')+(p.name||'Pasiva'))+'</b>'+(p.description?'<div>'+esc(p.description)+'</div>':'')+'</div>').join(''):'<span class="muted">Sin pasivas.</span>';
-  const combatState=combatStates.find(st=>st.character_id===ch.id&&st.campaign_id===campaignId);
   const activePending=combatState?.peculiarity_uses?.awakening_pending||null;
   const awakeningActions=awakenings.length?awakenings.map(p=>{
     const def=awakeningDefinitions.find(d=>d.key===p.awakeningKey||d.name===p.name);
@@ -4476,11 +4478,11 @@ function showCombatQuickTab(charId,tab){
 }
 async function chargeTechniqueCost(campaignId,charId,index){
  const {data,error}=await sb.rpc('spend_technique_energy',{p_campaign:campaignId,p_character:charId,p_index:index});
- if(error){toast('No se pudo gastar EM: '+error.message);return false}
+ if(error){toast('No se pudo gastar EM: '+error.message);return null}
  const st=combatStates.find(x=>x.character_id===charId);
  if(st)st.ce_current=Number(data.remaining);
  updateCombatBarsFromState(charId);
- return true;
+ return data;
 }
 async function rollTechniqueAttack(campaignId,charId,index){
   const ch=allCharacters.find(c=>c.id===charId);if(!ch)return;
@@ -4496,13 +4498,14 @@ async function rollTechniqueAttack(campaignId,charId,index){
     if(!state){toast('No hay estado de combate cargado para este personaje.');return}
     if(Number(state.ce_current)<cost){toast('No tenés suficiente Energía Maldita para usar '+action.name+'.');return}
   }
-  if(!(await chargeTechniqueCost(campaignId,charId,index)))return;
+  const charged=await chargeTechniqueCost(campaignId,charId,index);
+  if(!charged)return;
   await refreshCombatTurnPanel(campaignId,charId);
 
   if(noRoll){
     const {error}=await sb.from('combat_rolls').insert({
       campaign_id:campaignId,character_id:charId,rolled_by:currentUser.id,
-      stat_name:'Uso · '+action.name+(cost?' · -'+cost+' EM':'')+' · Sin tirada',
+      stat_name:'Uso · '+action.name+(cost?' · -'+cost+' EM':'')+' · Sin tirada'+(charged.range_bonus_ft?' · Alcance +'+charged.range_bonus_ft+' pies':''),
       die_result:0,stat_bonus:0,total:0,
       media_url:sanitizeTechniqueMediaUrl(action.mediaUrl||action.media_url||'')||null
     });
@@ -4510,13 +4513,13 @@ async function rollTechniqueAttack(campaignId,charId,index){
     return;
   }
 
-  const bonus=techniqueStatValue(ch,action.stat||'Control EM');
+  const bonus=charged.intelligence_override?Number(charged.intelligence_bonus||0):techniqueStatValue(ch,action.stat||'Control EM');
   const die=combatD20WithPeculiarity(charId),total=die+bonus;
   await animateD20(die,ch.sorcererName,action.name+' · Ataque');
 
   const {error}=await sb.from('combat_rolls').insert({
     campaign_id:campaignId,character_id:charId,rolled_by:currentUser.id,
-    stat_name:'Ataque · '+action.name+(cost?' · -'+cost+' EM':''),
+    stat_name:'Ataque · '+action.name+(cost?' · -'+cost+' EM':'')+(charged.intelligence_override?' · INT reemplaza '+action.stat:'')+(charged.range_bonus_ft?' · Alcance +'+charged.range_bonus_ft+' pies':''),
     die_result:die,stat_bonus:bonus,total,
     media_url:sanitizeTechniqueMediaUrl(action.mediaUrl||action.media_url||'')||null
   });

@@ -4154,12 +4154,10 @@ async function rollTechniqueAttack(campaignId,charId,index){
     if(!state){toast('No hay estado de combate cargado para este personaje.');return}
     if(Number(state.ce_current)<cost){toast('No tenés suficiente Energía Maldita para usar '+action.name+'.');return}
   }
-  const {error:turnError}=await sb.rpc('combat_take_turn_action',{p_campaign:campaignId,p_character:charId,p_kind:'tecnica'});
-  if(turnError){toast('Acción no disponible: '+turnError.message);return}
+  if(!(await chargeTechniqueCost(campaignId,charId,index)))return;
   await refreshCombatTurnPanel(campaignId,charId);
 
   if(noRoll){
-    if(cost>0&&!(await chargeTechniqueCost(campaignId,charId,index)))return;
     const {error}=await sb.from('combat_rolls').insert({
       campaign_id:campaignId,character_id:charId,rolled_by:currentUser.id,
       stat_name:'Uso · '+action.name+(cost?' · -'+cost+' EM':'')+' · Sin tirada',
@@ -4173,8 +4171,6 @@ async function rollTechniqueAttack(campaignId,charId,index){
   const bonus=techniqueStatValue(ch,action.stat||'Control EM');
   const die=combatD20WithPeculiarity(charId),total=die+bonus;
   await animateD20(die,ch.sorcererName,action.name+' · Ataque');
-
-  if(cost>0&&!(await chargeTechniqueCost(campaignId,charId,index)))return;
 
   const {error}=await sb.from('combat_rolls').insert({
     campaign_id:campaignId,character_id:charId,rolled_by:currentUser.id,

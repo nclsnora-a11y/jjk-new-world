@@ -3498,6 +3498,7 @@ let combatViewChannel=null;
 let combatAutoResistance=false;
 let combatActiveTurnCharacterId=null;
 let combatCurrentRound=1;
+let combatDomainClash=null;
 let combatMapDrawings=[];
 let selectedCustomTokenId=null;
 let mapDrawTool='none';
@@ -3710,6 +3711,11 @@ async function renderCombatCampaign(campaignId){
     }
     await ensureCombatStates(campaignId);
     await loadCombatRolls(campaignId);
+    if(isAdmin){
+      const clash=await sb.from('combat_domain_clashes').select('*').eq('campaign_id',campaignId).maybeSingle();
+      if(clash.error)throw clash.error;
+      combatDomainClash=clash.data||null;
+    }else combatDomainClash=null;
     await loadCombatMessages(campaignId);
     await loadCombatMaps(campaignId);
     subscribeCombatRolls(campaignId);
@@ -3742,6 +3748,7 @@ async function renderCombatCampaign(campaignId){
   const turnSelector=isAdmin&&selectedCombatZoneId?'<div class="combat-zone-selector"><label>Turno activo · Ronda '+combatCurrentRound+'</label><select aria-label="Personaje en turno" onchange="combatSelectActiveTurn(\''+campaignId+'\',this.value)"><option value="">Sin turno asignado</option>'+chars.map(ch=>'<option value="'+esc(ch.id)+'" '+(combatActiveTurnCharacterId===ch.id?'selected':'')+'>'+esc(ch.sorcererName)+'</option>').join('')+'</select></div>':'<div class="combat-zone-selector"><label>Turno activo · Ronda '+combatCurrentRound+'</label><b>'+esc(activeName)+'</b></div>';
   const initiativeButton=isAdmin&&selectedCombatZoneId?'<button class="initiative-btn" id="roll-initiative-'+campaignId+'" onclick="rollCombatInitiative(\''+campaignId+'\')">🎲 Tirar iniciativa</button><button class="secondary" onclick="resetCombatReactions(\''+campaignId+'\')">🔄 Nueva ronda · Recuperar reacciones</button>':'';
   root.innerHTML='<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0">'+esc(camp.name)+'</h3><div class="muted">'+esc(zoneName)+' · '+chars.length+' personaje(s)'+(isAdmin?' · controles de GM activos':'')+'</div></div><div class="combat-top-actions">'+initiativeButton+turnSelector+resistanceToggle+zoneSelector+'</div></div>'+
+    combatDomainClashHtml(campaignId,chars)+
     '<div class="combat-layout"><div>'+roster+'</div>'+combatRollChatHtml(campaignId)+'</div>'+
     combatMapSectionHtml(campaignId)+combatProgressAdminHtml(campaignId);
 
@@ -3876,6 +3883,40 @@ async function rollCombatInitiative(campaignId){
   }
 }
 
+
+
+function combatDomainClashHtml(campaignId,chars){
+ if(!isAdmin||!selectedCombatZoneId)return '';
+ const stage=combatDomainClash?.status||'sin_iniciar';
+ const results=Array.isArray(combatDomainClash?.results)?combatDomainClash.results:[];
+ const winner=combatDomainClash?.winner_id?allCharacters.find(c=>c.id===combatDomainClash.winner_id)?.sorcererName||'Personaje':''; 
+ const stageLabel={sin_iniciar:'Sin choque activo',en_curso:'Interferencia · sin golpe seguro',empate:'Empate · GM decide anomalía',resuelto:'Choque ganado · '+winner,anomalia:'Barreras destruidas por anomalía · sin ganador'}[stage]||stage;
+ const picks=chars.map(ch=>'<label style="display:inline-flex;gap:6px;align-items:center;margin:5px 12px 5px 0"><input type="checkbox" class="domain-clash-pick-'+campaignId+'" value="'+esc(ch.id)+'" style="width:auto" '+(combatDomainClash?.participants?.includes(ch.id)?'checked':'')+'>'+esc(ch.sorcererName)+'</label>').join('');
+ const last=results.length?'<div class="muted" style="margin-top:8px">Ronda '+Number(combatDomainClash.last_round||0)+' · '+results.map(r=>esc(r.name)+': '+r.total+(r.disadvantage?' (desventaja)':'')+' · EM '+r.em).join(' | ')+'</div>':'';
+ return '<details class="sheet-card" style="margin:10px 0;padding:12px"><summary>⚔️ Choque de dominios · GM — '+esc(stageLabel)+'</summary>'+
+  '<p class="muted">Elegí los dominios que chocan. Se enfrentan con Barreras: el perdedor tira con desventaja en la siguiente ronda. Se gana con dos victorias consecutivas o cuando un rival agota su EM. Mientras haya interferencia no hay golpe seguro.</p>'+
+  '<div>'+picks+'</div><div class="actions"><button type="button" onclick="gmResolveDomainClash(\''+campaignId+'\')">Resolver choque de esta ronda</button>'+
+  '<button type="button" class="secondary" onclick="gmDeclareDomainAnomaly(\''+campaignId+'\')" '+((combatDomainClash?.participants?.length||0)<3||!['en_curso','empate'].includes(stage)?'disabled':'')+'>Anomalía externa (3+)</button></div>'+
+  '<p class="muted">'+esc(stageLabel)+(combatDomainClash?.consecutive_wins?' · Victorias seguidas: '+Number(combatDomainClash.consecutive_wins):'')+'</p>'+last+
+  '<small class="muted">El GM determina si queda EM suficiente para mantener la interferencia y si una anomalía externa destruye los dominios.</small>'+
+ '</details>';
+}
+async function gmResolveDomainClash(campaignId){
+ if(!isAdmin)return;
+ const picks=[...document.querySelectorAll('.domain-clash-pick-'+CSS.escape(campaignId)+':checked')].map(el=>el.value);
+ if(picks.length<2){toast('Seleccioná al menos dos dominios.');return}
+ const {data,error}=await sb.rpc('gm_resolve_domain_clash',{p_campaign:campaignId,p_participants:picks});
+ if(error){toast(error.message);return}
+ await renderCombatCampaign(campaignId);
+ toast(data?.note||'Choque de dominios registrado.');
+}
+async function gmDeclareDomainAnomaly(campaignId){
+ if(!isAdmin||!confirm('¿Confirmás que una anomalía externa destruyó los dominios enfrentados, sin ganador?'))return;
+ const {error}=await sb.rpc('gm_end_domain_clash_by_anomaly',{p_campaign:campaignId});
+ if(error){toast(error.message);return}
+ await renderCombatCampaign(campaignId);
+ toast('Anomalía confirmada: ningún dominio ganó el choque.');
+}
 
 function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  if(!canRoll)return '';

@@ -3983,9 +3983,13 @@ function combatTurnPanelHtml(campaignId,ch,s,canRoll){
  '</div>';
 }
 async function refreshCombatTurnPanel(campaignId,charId){
- await loadCombatStates(campaignId);
+ await Promise.all([loadCombatStates(campaignId),loadCombatBarriers(campaignId)]);
  const ch=allCharacters.find(x=>x.id===charId),el=document.getElementById('turn-panel-'+charId);
- if(ch&&el)el.outerHTML=combatTurnPanelHtml(campaignId,ch,combatStates.find(x=>x.character_id===charId)||{},isAdmin||ch.owner_id===currentUser?.id);
+ if(ch&&el){
+   const barrierOpen=!!el.querySelector('details[open]');
+   el.outerHTML=combatTurnPanelHtml(campaignId,ch,combatStates.find(x=>x.character_id===charId)||{},isAdmin||ch.owner_id===currentUser?.id);
+   if(barrierOpen){const d=document.getElementById('turn-panel-'+charId)?.querySelector('details');if(d)d.open=true}
+ }
 }
 async function combatSelectActiveTurn(campaignId,charId){
  if(!isAdmin)return;
@@ -3995,6 +3999,46 @@ async function combatSelectActiveTurn(campaignId,charId){
  await renderCombatCampaign(campaignId);
  toast(charId?'Turno asignado.':'Turno activo desactivado.');
 }
+
+async function combatCreateBarrier(campaignId,charId){
+ const type=document.getElementById('barrier-kind-'+charId)?.value||'barrera';
+ const conditioned=!!document.getElementById('barrier-condition-'+charId)?.checked;
+ const small=!!document.getElementById('barrier-small-'+charId)?.checked;
+ const {data,error}=await sb.rpc('combat_create_barrier',{
+  p_campaign:campaignId,p_character:charId,
+  p_veil:type==='velo',p_reaction:type==='reaccion_barrera',
+  p_small:small,p_conditioned:conditioned
+ });
+ if(error){toast(error.message);return}
+ const ch=allCharacters.find(c=>c.id===charId);
+ await refreshCombatTurnPanel(campaignId,charId);
+ if(Number(data?.roll)>0)await animateD20(Number(data.roll),ch?.sorcererName||'Personaje','Crear '+(data.kind||'barrera')+(data.disadvantage?' · desventaja':''));
+ toast('Barrera creada: fuerte '+data.strong+', débil '+data.weak+
+  '. Mantener: '+data.barrier_maintenance_em+' EM por ronda.');
+}
+async function combatEndBarrier(barrierId,campaignId,charId){
+ const {error}=await sb.rpc('combat_end_barrier',{p_barrier:barrierId});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ toast('Barrera finalizada. No se cobrará su próximo mantenimiento.');
+}
+async function gmSetBarrierTechniqueStatus(campaignId,charId,hasTechnique){
+ if(!isAdmin)return;
+ const {error}=await sb.rpc('gm_set_barrier_technique_status',{
+  p_campaign:campaignId,p_character:charId,p_has_technique:hasTechnique
+ });
+ if(error){toast(error.message);await refreshCombatTurnPanel(campaignId,charId);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ toast(hasTechnique?'GM: personaje marcado con técnica.':'GM: personaje marcado sin técnica.');
+}
+async function gmResetBarrierCombatLimit(campaignId,charId){
+ if(!isAdmin||!confirm('¿Comenzó otro combate? Se reiniciarán las 3 barreras pequeñas y se finalizarán las anteriores de este personaje.'))return;
+ const {error}=await sb.rpc('gm_reset_barrier_combat_limit',{p_campaign:campaignId,p_character:charId});
+ if(error){toast(error.message);return}
+ await refreshCombatTurnPanel(campaignId,charId);
+ toast('Límite de barreras pequeñas reiniciado para el nuevo combate.');
+}
+
 async function registerCombatTurnAction(campaignId,charId){
  const select=document.getElementById('turn-action-'+charId);if(!select)return;
  const [kind,stat]=select.value.split(':');
@@ -4006,7 +4050,10 @@ async function registerCombatTurnAction(campaignId,charId){
   const ch=allCharacters.find(c=>c.id===charId);
   if(Number(data?.roll)>0)await animateD20(Number(data.roll),ch?.sorcererName||'Personaje',data.message||kind);
   const maintain=Number(data?.barrier_maintenance_em||0);
-  toast((data?.message||'Acción registrada')+(maintain?' · Mantener: '+maintain+' EM':''));
+  const block=Number(data?.blocking||0);
+  toast((data?.message||'Acción registrada')+
+    (block?' · Bloqueo listo: resta '+block+' al próximo daño':'')+
+    (maintain?' · Mantener: '+maintain+' EM/ronda':''));
  }catch(e){toast(e?.message||'No se pudo registrar la acción')}
  finally{if(button&&button.isConnected)button.disabled=false}
 }

@@ -211,6 +211,207 @@ function sessionItem(s){
  const title=courseLabel(s.courseId)+' · '+topicLabel(s.courseId,s.topicId);
  return '<div class="cycle-session'+(s.done?' is-done':'')+'"><label class="cycle-session-main"><input type="checkbox" data-session-toggle="'+esc(s.id)+'" '+(s.done?'checked':'')+'><span><strong>'+esc(title)+'</strong><small>'+esc(s.type)+' · '+esc(s.minutes)+' min'+(s.done?' · Terminado':'')+'</small>'+(s.focus?'<small class="cycle-session-focus">'+esc(s.focus)+'</small>':'')+'</span></label><button type="button" class="cycle-icon-btn" data-session-remove="'+esc(s.id)+'" aria-label="Quitar bloque">×</button></div>';
 }
+
+// Agenda guiada de Hoy: los bloques no sustituyen el calendario de materias.
+// Se almacenan sus marcas en el mismo ciclo, sin tocar Gimnasio ni Alimentación.
+const RECEIVED_PENAL_I=new Set([1,2,3,4,5,6,7,20,21,22]);
+const FIRST_UNIT_GUIDE={
+ 'penal-u1':{
+  a:'Control social: concepto, control formal e informal; relación con el sistema penal.',
+  b:'Derecho Penal objetivo y subjetivo; de fondo, procesal, disciplinario y administrativo; dogmática y criminología.',
+  oral:'¿Qué es el control social? Diferenciá el formal del informal, y vinculalo con el sistema penal.'
+ },
+ 'penal-u2':{
+  a:'Derecho penal antiguo, romano, germánico, canónico y español; Ilustración.',
+  b:'Codificación argentina desde el Proyecto Tejedor; escuelas clásica, positiva y corrientes dogmáticas.',
+  oral:'Compará la escuela clásica con la positivista y ubicá los principales hitos del Código Penal argentino.'
+ },
+ 'penal-u3':{
+  a:'Constitución y tratados; legalidad penal: lex praevia, scripta, certa y stricta.',
+  b:'Principio de reserva, lesividad, culpabilidad, proporcionalidad; Derecho Penal de hecho y de autor.',
+  oral:'Explicá legalidad y reserva y justificá por qué se prohíbe la analogía penal perjudicial.'
+ },
+ 'penal-u4':{
+  a:'Fuentes de producción y conocimiento; ley penal y leyes penales en blanco.',
+  b:'Estructura de la norma, tipos abiertos; métodos y límites de interpretación penal.',
+  oral:'Explicá qué es una ley penal en blanco y su relación con el principio de legalidad.'
+ },
+ 'penal-u5':{
+  a:'Territorialidad, principio real, nacionalidad y universalidad; artículo 1 del Código Penal.',
+  b:'Lugar de comisión y teoría de ubicuidad; extradición activa y pasiva, Ley 24.767.',
+  oral:'Explicá la validez espacial de la ley penal y la diferencia entre extradición activa y pasiva.'
+ },
+ 'penal-u6':{
+  a:'Vigencia de la ley penal; irretroactividad; ley más benigna, artículo 2 del Código Penal.',
+  b:'Leyes intermedias y temporarias; inmunidades, desafuero y privilegios funcionales.',
+  oral:'Desarrollá la ley penal más benigna y diferenciá ultraactividad y retroactividad.'
+ },
+ 'penal-u7':{
+  a:'Objeto, función y método analítico de la teoría del delito; conceptos formal y dogmático.',
+  b:'Evolución: causalismo, normativismo, finalismo y funcionalismo.',
+  oral:'Definí delito desde la teoría analítica y compará causalismo y finalismo.'
+ },
+ 'penal-u20':{
+  a:'Penas y medidas de seguridad; finalidades, categorías y límites constitucionales.',
+  b:'Régimen penal juvenil y mayores inimputables; separar las reglas históricas de la ley vigente.',
+  oral:'Diferenciá pena y medida de seguridad y explicá sus presupuestos y garantías.'
+ },
+ 'penal-u21':{
+  a:'Ciencia penitenciaria; Ley nacional 24.660 y Ley provincial 8.465 de Mendoza.',
+  b:'Régimen progresivo, salidas transitorias, libertad condicional y prisión domiciliaria.',
+  oral:'Desarrollá las fases del régimen progresivo y sus finalidades.'
+ },
+ 'penal-u22':{
+  a:'Derecho, moral y ética; función social de la abogacía.',
+  b:'Couture, Kelsen y Ossorio: ideas deontológicas fundamentales.',
+  oral:'Relacioná ética profesional, deberes del abogado y función social de la abogacía.'
+ }
+};
+function dailyMode(){
+ const override=data.dailyModes?.[today()];
+ return override==='full'||override==='light'?override:(new Date().getDay()===0?'light':'full');
+}
+function validDailyStart(value){return /^\d\d:\d\d$/.test(value)&&Number(value.slice(0,2))<24&&Number(value.slice(3))<60}
+function dailyStart(){return validDailyStart(data.dailyStart)?data.dailyStart:'09:00'}
+function timeAt(start,offset){
+ const [h,m]=start.split(':').map(Number);
+ const n=(h*60+m+offset)%1440;
+ return pad(Math.floor(n/60))+':'+pad(n%60);
+}
+function formatDuration(n){return n>=60?Math.floor(n/60)+' h'+(n%60?' '+(n%60)+' min':''):n+' min'}
+function topicDetails(s){return s?topic(s.courseId,s.topicId)?.details||'':''}
+function splitDetails(s,half){
+ if(!s)return '';
+ const guide=FIRST_UNIT_GUIDE[s.topicId];
+ if(guide)return half==='a'?guide.a:guide.b;
+ if(s.focus){
+  const chunks=s.focus.split(/;\s*/);
+  if(chunks.length>1)return half==='a'?chunks.slice(0,Math.ceil(chunks.length/2)).join('; '):chunks.slice(Math.ceil(chunks.length/2)).join('; ');
+  return s.focus;
+ }
+ const details=topicDetails(s).split(/;\s*/).filter(Boolean);
+ if(details.length<=1)return topicDetails(s);
+ const pivot=Math.ceil(details.length/2);
+ return (half==='a'?details.slice(0,pivot):details.slice(pivot)).join('; ');
+}
+function materialState(s){
+ if(!s)return '';
+ if(s.courseId===PENAL?.courseId){
+  const n=Number(String(s.topicId).replace('penal-u',''));
+  return RECEIVED_PENAL_I.has(n)?'Apunte recibido en esta conversación':'Falta el apunte de esta unidad; solo está el programa';
+ }
+ if(s.courseId===PENAL2?.courseId)return 'Solo programa: los apuntes de Penal II están pendientes';
+ return 'Revisá la bibliografía y el apunte de esta materia';
+}
+function unitShort(s){return s?courseLabel(s.courseId)+' · '+topicLabel(s.courseId,s.topicId):'Sin tema asignado'}
+function dailyCandidates(){
+ const day=today();
+ const plans=sortSessions(data.sessions.filter(s=>s.date===day));
+ const reviewDue=data.reviews.filter(r=>!r.done&&r.date<=day).sort((a,b)=>a.date.localeCompare(b.date));
+ const studied=data.sessions.filter(s=>s.done&&s.date<day&&s.type==='Estudio').sort((a,b)=>b.date.localeCompare(a.date));
+ const recent=studied[0]||null;
+ return {plans,newOnes:plans.filter(s=>s.type==='Estudio'),reviews:plans.filter(s=>s.type==='Repaso'),practice:plans.filter(s=>s.type==='Caso práctico'||s.type==='Práctica oral'),reviewDue,recent};
+}
+function makeDailyAgenda(mode,phase,c){
+ const first=c.newOnes[0]||null,second=c.newOnes[1]||c.newOnes[0]||null;
+ const selectedReview=c.reviews[0]||c.recent||first||c.plans[0]||null;
+ const practice=c.practice[0]||c.plans.find(s=>s.courseId===PENAL2?.courseId)||first||c.plans[0]||c.recent||null;
+ const topicA=first||c.plans[0]||c.recent;
+ const topicB=second||c.plans[1]||topicA;
+ const due=c.reviewDue.slice(0,3).map(r=>topicLabel(r.courseId,r.topicId)).join(' · ');
+ const reviewTarget=due||unitShort(selectedReview);
+ const focusA=splitDetails(topicA,'a');
+ const focusB=splitDetails(topicB,'b');
+ const studyPrompt=first?unitShort(first):topicA?unitShort(topicA):'Elegí una unidad en Materias o Calendario';
+ const practicePrompt=practice?unitShort(practice):'Elegí un tema ya trabajado';
+ const oralPrompt=practice&&FIRST_UNIT_GUIDE[practice.topicId]?.oral;
+ const steps=[];
+ const add=(key,kind,min,title,desc,detail)=>steps.push({key,kind,min,title,desc,detail});
+ const pause=(key,min)=>steps.push({key,kind:'pause',min,title:'Pausa',desc:'Levantate, hidratate y descansá la atención. No hace falta completar una casilla.'});
+ if(mode==='light'){
+  add('lr','review',15,'Recuperación activa','Sin mirar: explicá lo que recordás de '+reviewTarget+'.','Anotá hasta tres dudas y comprobá las respuestas.');
+  add('ls','new',40,'Tema principal: lectura activa',studyPrompt+'.','Elegí un subtema concreto: '+(focusA||'ubicá requisitos, conceptos y diferencias del programa')+'. Cerrá los apuntes y explicalo con tus palabras.');
+  pause('lp',10);
+  add('lpra','practice',20,'Práctica oral corta',practicePrompt+'.',oralPrompt||'Hablá 4–6 minutos sin leer; respondé dos preguntas y justificá las diferencias.');
+  add('lc','review',15,'Corrección y registro','Compará tus respuestas con el material y anotá errores.','Si completaste una unidad, marcala como hecha en «Materias para hoy» para activar sus repasos.');
+  return steps;
+ }
+ if(phase==='first'){
+  add('r1','review',25,c.reviewDue.length?'Repaso de unidades anteriores':'Diagnóstico y activación',c.reviewDue.length?'Recuperá sin leer: '+reviewTarget+'.':'Antes de abrir el apunte, intentá responder qué sabés sobre '+studyPrompt+'.','Escribí 3 preguntas de memoria; comprobá dónde te equivocaste.');
+  add('n1','new',55,'Contenido nuevo · primera parte',topicA?unitShort(topicA):'Unidad pendiente de asignar',focusA||'Leé el programa, identificá los conceptos básicos y prepará un mapa de relaciones.');
+  pause('p1',10);
+  add('n2','new',55,'Contenido nuevo · segunda parte',topicB?unitShort(topicB):'Profundización del tema anterior',focusB||'Avanzá con los requisitos, diferencias y ejemplos del tema anterior. No copies el texto: explicalo.');
+  pause('p2',10);
+  add('p3','practice',45,'Oral y aplicación',practicePrompt+'.',oralPrompt||'Explicá el tema en voz alta, respondé preguntas comparativas y formulá un ejemplo o caso.');
+  add('r2','review',30,'Autocorrección y repaso',c.reviewDue.length?'Contrastá el repaso anterior y revisá tus respuestas.':'Volvé a explicar el tema recién estudiado sin mirar.','Anotá 3 errores importantes y registrá la unidad estudiada para generar próximos repasos.');
+ }else if(phase==='middle'){
+  add('r1','review',45,'Repaso activo de Penal I',reviewTarget+'.','Explicá conceptos y requisitos sin apuntes; corregí inmediatamente al terminar.');
+  add('r3','review',45,'Segunda vuelta y diferencias',unitShort(c.reviews[1]||selectedReview)+'.','Compará institutos y anotá las diferencias que suelen confundirse.');
+  pause('p1',10);
+  add('n1','new',60,'Penal II o vacíos de Penal I',topicA?unitShort(topicA):'Reforzar el tema de menor dominio',focusA||'Profundizá el subtema necesario antes del examen; consultá los artículos vigentes.');
+  pause('p2',10);
+  add('p3','practice',60,'Simulacro oral con corrección',practicePrompt+'.',oralPrompt||'Elegí dos bolillas, desarrollalas en voz alta y corregí omisiones, requisitos y ejemplos.');
+ }else{
+  add('r1','review',50,'Penal II · primera ronda',unitShort(c.reviews[0]||selectedReview)+'.','Definí la figura delictiva, bien jurídico, tipo objetivo/subjetivo y agravantes.');
+  add('n1','new',20,'Corregir una laguna puntual',studyPrompt+'.',focusA||'Solo el concepto que no pudiste explicar. No empieces una unidad completa.');
+  pause('p1',10);
+  add('r3','review',50,'Penal II · segunda ronda',unitShort(c.reviews[1]||c.reviews[0]||selectedReview)+'.','Compará figuras próximas y recordá sus elementos sin mirar.');
+  pause('p2',10);
+  add('p3','practice',45,'Caso práctico',practicePrompt+'.',practice?.focus||'Identificá hechos, calificación jurídica, elementos del tipo y una conclusión fundada.');
+  add('p4','practice',45,'Dos bolillas y autocorrección',practicePrompt+'.','Exponé oralmente dos temas de Penal II, revisá tus errores y anotá los puntos que necesitan otro repaso.');
+ }
+ return steps;
+}
+function renderDaily(){
+ const day=today(),start=dailyStart(),mode=dailyMode();
+ const modeFull=el('cycle-daily-full'),modeLight=el('cycle-daily-light');
+ for(const [button,name] of [[modeFull,'full'],[modeLight,'light']]){
+  const selected=mode===name;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',selected?'true':'false');
+ }
+ el('cycle-daily-start').value=start;
+ const c=dailyCandidates();
+ const breakDay=isVacation(day),examDay=isExam(day),outside=!within(day);
+ const stopped=breakDay||examDay||outside;
+ const phase=day<'2027-01-16'?'first':day<'2027-02-17'?'middle':'last';
+ const stage=stopped?[]:makeDailyAgenda(mode,phase,c);
+ const allWork=stage.filter(x=>x.kind!=='pause');
+ const net=allWork.reduce((sum,x)=>sum+x.min,0);
+ const span=stage.reduce((sum,x)=>sum+x.min,0);
+ const status=data.dailyChecks?.[day]||{};
+ const completed=allWork.filter(x=>status[x.key]).length;
+ const percent=allWork.length?Math.round(completed*100/allWork.length):0;
+ el('cycle-daily-net').textContent=formatDuration(net);
+ el('cycle-daily-span').textContent=formatDuration(span);
+ el('cycle-daily-count').textContent=completed+' / '+allWork.length;
+ el('cycle-daily-percent').textContent=percent+' %';
+ el('cycle-daily-bar').style.width=percent+'%';
+ el('cycle-daily-heading').textContent=stopped?(breakDay?'Hoy toca descansar':examDay?'Día de examen':'Fuera del período de estudio'):'Tu plan de '+(mode==='light'?'1 h 30 min':'3 h 30 min');
+ el('cycle-daily-subtitle').textContent=stopped?'No se asignan actividades de estudio en este día.':'Bloques ordenados desde las '+start+' · '+(mode==='light'?'jornada liviana':'jornada completa')+' · descansos aparte';
+ el('cycle-daily-start').disabled=stopped;
+ modeFull.disabled=stopped;modeLight.disabled=stopped;
+ const notice=el('cycle-daily-notice');
+ notice.hidden=!stopped&&!c.plans.length;
+ notice.textContent=breakDay?'Vacaciones del 16 al 26 de enero: no hay tareas programadas.':examDay?'Reservamos la fecha para rendir; no se programan bloques de estudio.':outside?'El ciclo va desde el 3 de diciembre de 2026 hasta el 3 de marzo de 2027.':!c.plans.length?'No hay una unidad asignada en el calendario. Los bloques son de consolidación; elegí una unidad o agregá una tarea para estudiar contenido nuevo.':'';
+ const agenda=[];
+ let elapsed=0;
+ for(const b of stage){
+  const time=timeAt(start,elapsed)+' – '+timeAt(start,elapsed+b.min);elapsed+=b.min;
+  const isPause=b.kind==='pause',checked=!isPause&&Boolean(status[b.key]);
+  agenda.push('<div class="daily-step '+(isPause?'daily-step-break':'daily-step-work daily-step-'+b.kind)+(checked?' is-checked':'')+'">'+
+   (isPause?'<span class="daily-step-break-icon" aria-hidden="true">☕</span>':'<label class="daily-step-check"><input type="checkbox" data-daily-check="'+esc(b.key)+'"'+(checked?' checked':'')+' aria-label="Completar '+esc(b.title)+'"><span aria-hidden="true"></span></label>')+
+   '<div class="daily-step-body"><div class="daily-step-top"><span class="daily-step-time">'+time+'</span><span class="daily-step-duration">'+b.min+' min</span></div>'+
+   '<strong>'+esc(b.title)+'</strong><p>'+esc(b.desc)+'</p>'+(b.detail?'<small>'+esc(b.detail)+'</small>':'')+'</div></div>');
+ }
+ el('cycle-daily-agenda').innerHTML=agenda.length?agenda.join(''):'<div class="cycle-empty">No hay bloques de estudio para completar hoy.</div>';
+ const unique=[...new Map(c.plans.map(x=>[x.courseId+':'+x.topicId,x])).values()];
+ el('cycle-daily-materials').innerHTML=unique.length?unique.map(s=>'<div class="daily-material-item"><strong>'+esc(unitShort(s))+'</strong><span>'+esc(materialState(s))+'</span></div>').join(''):'<p class="cycle-note">Los apuntes I–VII y XX–XXII de Penal I ya se recibieron en el chat; no están publicados en esta web. Los demás materiales se incorporarán cuando los compartas.</p>';
+ el('cycle-daily-review-list').innerHTML=c.reviewDue.length?c.reviewDue.slice(0,4).map(r=>'<div class="daily-review-item"><span>'+esc(topicLabel(r.courseId,r.topicId))+'</span><button type="button" data-review-done="'+esc(r.id)+'" class="daily-review-btn">Repasado ✓</button></div>').join(''):'<p class="cycle-note">Los repasos aparecerán acá después de registrar las unidades estudiadas.</p>';
+ const labels=c.plans.map(s=>s.courseId===PENAL?.courseId?'Penal I':s.courseId===PENAL2?.courseId?'Penal II':courseLabel(s.courseId));
+ const courses=[...new Set(labels)];
+ const focusText=courses.length?courses.join(' + '):'Consolidación y recuperación';
+ if(!stopped)el('cycle-daily-subtitle').textContent=focusText+' · inicio '+start+' · '+(mode==='light'?'90':'210')+' min efectivos + pausas';
+}
+
 function renderHome(){
  const done=data.sessions.filter(s=>s.done).length;
  const p=progress();
@@ -225,8 +426,9 @@ function renderHome(){
  el('cycle-period-name').textContent='Penal I: 16 feb. 2027 · Penal II: 3 mar. 2027';
  el('cycle-days-remaining').textContent=(daysToPenalI?'Penal I en '+daysToPenalI+' días · ':'Penal I: fecha alcanzada · ')+
    'Penal II en '+daysToPenalII+' días · '+available+' días disponibles para estudiar';
- el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso programado del 15 al 25 de diciembre. Hoy no hay bloques de estudio.</div>':isExam(today())?'<div class="cycle-break-notice">Hoy es día de examen. No se programaron bloques.</div>':sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. Podés usar el día para recuperar temas o descansar.</div>';
+ el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso del 16 al 26 de enero. Hoy no hay bloques de estudio.</div>':isExam(today())?'<div class="cycle-break-notice">Hoy es día de examen. No se programaron bloques.</div>':sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. Podés usar el día para recuperar temas o descansar.</div>';
  el('cycle-next-reviews').innerHTML=reviewsDue?'<strong>'+reviewsDue+' repaso'+(reviewsDue>1?'s':'')+' por hacer</strong><p>Podés resolverlos desde la pestaña Repasos.</p>':'<strong>Sin repasos atrasados</strong><p>Cuando estudies un tema, se programarán repasos a 1, 3 y 7 días.</p>';
+ renderDaily();
 }
 function renderCalendar(){
  const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth();
@@ -382,6 +584,16 @@ el('cycle-plan-form').addEventListener('submit',e=>{
  selectedDate=date;calendarCursor=monthAnchor(date);
  persist();renderAll();
 });
+el('cycle-daily-start').addEventListener('change',event=>{
+ const val=event.target.value;
+ if(!validDailyStart(val))return;
+ data.dailyStart=val;persist();renderDaily();
+});
+document.querySelectorAll('[data-daily-mode]').forEach(button=>button.addEventListener('click',()=>{
+ if(!data.dailyModes)data.dailyModes={};
+ data.dailyModes[today()]=button.dataset.dailyMode;
+ persist();renderDaily();
+}));
 el('cycle-plan-subject').addEventListener('change',fillTopics);
 el('cycle-course-filter').addEventListener('change',renderCourses);
 el('cycle-oral-course').addEventListener('change',()=>{oral=null;renderOral()});
@@ -397,9 +609,20 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.matches('input[data-daily-check]')){
+  if(!data.dailyChecks)data.dailyChecks={};
+  const date=today();
+  if(!data.dailyChecks[date])data.dailyChecks[date]={};
+  data.dailyChecks[date][t.dataset.dailyCheck]=t.checked;
+  persist();renderDaily();return;
+ }
  if(t.matches('input[data-session-toggle]')){
   const s=data.sessions.find(x=>x.id===t.dataset.sessionToggle);
-  if(s){s.done=t.checked;persist();renderAll()}
+  if(s){
+   s.done=t.checked;persist();
+   if(t.checked&&s.type==='Estudio'&&s.date<=today()){studiedTopic(s.courseId,s.topicId);}
+   else renderAll();
+  }
   return;
  }
  if(t.matches('[data-topic-status]')){

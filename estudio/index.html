@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css?v=20261123-1">
   <link rel="stylesheet" href="lifestyle.css?v=20261123-3">
   <link rel="stylesheet" href="cycle.css?v=20261203-6">
-  <link rel="stylesheet" href="daily.css?v=20261203-1">
+  <link rel="stylesheet" href="daily.css?v=20261203-2">
 </head>
 <body>
   <div class="app-shell">
@@ -80,6 +80,12 @@
                 <span class="daily-small-note">Marcá cada bloque al terminarlo</span>
               </div>
               <div id="cycle-daily-agenda" class="daily-agenda" aria-label="Bloques horarios de estudio"></div>
+              <div class="daily-notebook">
+                <label for="cycle-daily-notes">Dudas y errores de hoy</label>
+                <p>Anotá los conceptos que te confundieron y qué tenés que recuperar en el próximo repaso.</p>
+                <textarea id="cycle-daily-notes" rows="3" maxlength="1800" placeholder="Ej.: confundí derecho penal objetivo y subjetivo; repasar diferencias sin mirar."></textarea>
+                <small id="cycle-daily-notes-status">Se guarda en este navegador.</small>
+              </div>
             </div>
             <aside class="daily-sidebar">
               <article class="daily-panel">
@@ -389,7 +395,7 @@
   </div>
   <script src="penal-program-2026.js?v=20261203-1"></script>
   <script src="penal2-program-2026.js?v=20261203-1"></script>
-  <script src="cycle.js?v=20261203-8"></script>
+  <script src="cycle.js?v=20261203-9"></script>
   <script src="lifestyle.js?v=20261123-3"></script>
 </body>
 </html>

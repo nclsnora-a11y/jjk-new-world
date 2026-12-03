@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css?v=20261123-1">
   <link rel="stylesheet" href="lifestyle.css?v=20261123-3">
   <link rel="stylesheet" href="cycle.css?v=20261203-6">
+  <link rel="stylesheet" href="daily.css?v=20261203-1">
 </head>
 <body>
   <div class="app-shell">
@@ -46,50 +47,78 @@
       </div>
       <div id="study-workspace">
         <section class="cycle-view active" id="view-hoy">
-          <div class="cycle-hero">
-            <div><p class="cycle-eyebrow">Preparación de finales · 2026/2027</p><h2>Dos materias. Dos finales.</h2>
-              <p>Derecho Penal I (22 unidades): <strong>16 de febrero</strong>. Derecho Penal II (16 unidades): <strong>3 de marzo</strong>. Estudio paralelo desde diciembre y prioridad total a Penal II después del primer examen.</p></div>
-            <div class="cycle-hero-mark" aria-hidden="true">✦</div>
-          </div>
-          <div class="cycle-period">
-            <div><strong id="cycle-period-name">Tu ciclo</strong><span id="cycle-days-remaining" style="display:block;margin-top:5px"></span></div>
-            <button type="button" class="cycle-outline" data-cycle-jump="unidades">Configurar materias</button>
-          </div>
-          <div class="cycle-phases" aria-label="Etapas de preparación">
-            <div><span>Primera vuelta</span><strong>3 dic. – 15 ene.</strong><small>Penal I completo; Penal II en paralelo</small></div>
-            <div class="cycle-phase-holiday"><span>Vacaciones</span><strong>16 – 26 ene.</strong><small>11 días sin actividades</small></div>
-            <div><span>Repaso Penal I + Penal II</span><strong>27 ene. – 15 feb.</strong><small>Repasos de Penal I; continuidad de Penal II</small></div>
-            <div class="cycle-phase-exam"><span>Primer final</span><strong>16 feb. 2027</strong><small>Derecho Penal I</small></div>
-            <div><span>Prioridad Penal II</span><strong>17 feb. – 2 mar.</strong><small>Repasos, casos y simulacros</small></div>
-            <div class="cycle-phase-exam"><span>Segundo final</span><strong>3 mar. 2027</strong><small>Derecho Penal II</small></div>
-          </div>
-          <p class="cycle-note cycle-prerequisite">Correlativa: para rendir Penal II, el programa exige Derecho Penal I aprobado.</p>
-          <div id="cycle-summary" class="cycle-summary" aria-label="Resumen del ciclo"></div>
-          <div class="cycle-grid">
-            <article class="cycle-card">
-              <div class="cycle-card-header"><div><p class="cycle-eyebrow">Lo importante</p><h3>Qué vas a estudiar hoy</h3></div>
-                <button type="button" class="cycle-secondary" data-cycle-jump="calendario">Planificar</button></div>
-              <div id="cycle-today-list" class="cycle-today-list"></div>
-            </article>
-            <article class="cycle-card">
-              <p class="cycle-eyebrow">Método de estudio</p><h3>Cómo vamos a trabajar</h3>
-              <div class="cycle-method">
-                <div class="cycle-step"><b>1</b><strong>Comprender</strong><span>Leé el material y quedate con la estructura del tema.</span></div>
-                <div class="cycle-step"><b>2</b><strong>Explicar</strong><span>Cerrá el material y desarrollá el tema en voz alta.</span></div>
-                <div class="cycle-step"><b>3</b><strong>Corregir y repasar</strong><span>Detectá lo que faltó y repasá a 1, 3 y 7 días.</span></div>
+          <div class="daily-head">
+            <div class="daily-head-title">
+              <p class="cycle-eyebrow">Tu jornada, paso a paso</p>
+              <h2 id="cycle-daily-heading">Plan de estudio de hoy</h2>
+              <p id="cycle-daily-subtitle" class="daily-subtitle">Qué estudiar, cuándo repasar y cómo practicar.</p>
+              <p class="daily-exams"><strong>Penal I:</strong> 16 feb. 2027 <span aria-hidden="true">·</span> <strong>Penal II:</strong> 3 mar. 2027</p>
+            </div>
+            <div class="daily-settings">
+              <label for="cycle-daily-start">Empezar a las</label>
+              <input id="cycle-daily-start" type="time" value="09:00" aria-label="Hora de inicio de estudio">
+              <span class="daily-settings-caption">Intensidad del día</span>
+              <div class="daily-modes" role="group" aria-label="Intensidad de la jornada">
+                <button type="button" id="cycle-daily-full" class="daily-mode active" data-daily-mode="full" aria-pressed="true">Completo</button>
+                <button type="button" id="cycle-daily-light" class="daily-mode" data-daily-mode="light" aria-pressed="false">Liviano</button>
               </div>
-            </article>
+            </div>
           </div>
-          <div class="cycle-grid">
-            <article class="cycle-card"><p class="cycle-eyebrow">Repasos</p><h3>Lo que necesita atención</h3>
-              <div id="cycle-next-reviews" class="cycle-note"></div>
-              <button type="button" class="cycle-secondary" data-cycle-jump="repasos">Ver repasos</button>
-            </article>
-            <article class="cycle-card"><p class="cycle-eyebrow">Calendario</p><h3>Sin sobrecargar los días</h3>
-              <p class="cycle-note">Las dos materias están distribuidas en el calendario. Los capítulos extensos de Penal II están divididos en bloques; también hay casos prácticos del anexo de la cátedra.</p>
-              <button type="button" class="cycle-secondary" data-cycle-jump="calendario">Abrir calendario</button>
-            </article>
+
+          <div class="daily-overview">
+            <div><small>Estudio efectivo</small><strong id="cycle-daily-net">3 h 30 min</strong></div>
+            <div><small>Con pausas</small><strong id="cycle-daily-span">3 h 50 min</strong></div>
+            <div><small>Bloques completados</small><strong id="cycle-daily-count">0 / 5</strong></div>
+            <div class="daily-progress-wrap"><div class="daily-progress-label"><small>Avance del día</small><strong id="cycle-daily-percent">0 %</strong></div><div class="daily-progress-track"><div id="cycle-daily-bar" class="daily-progress-bar" style="width:0%"></div></div></div>
           </div>
+          <div id="cycle-daily-notice" class="daily-notice" role="status"></div>
+
+          <div class="daily-layout">
+            <div class="daily-main">
+              <div class="daily-section-heading">
+                <div><p class="cycle-eyebrow">Orden recomendado</p><h3>Agenda de hoy</h3></div>
+                <span class="daily-small-note">Marcá cada bloque al terminarlo</span>
+              </div>
+              <div id="cycle-daily-agenda" class="daily-agenda" aria-label="Bloques horarios de estudio"></div>
+            </div>
+            <aside class="daily-sidebar">
+              <article class="daily-panel">
+                <p class="cycle-eyebrow">Contenidos concretos</p>
+                <h3>Materias para hoy</h3>
+                <div id="cycle-today-list" class="cycle-today-list"></div>
+                <button class="cycle-secondary" type="button" data-cycle-jump="calendario">Modificar calendario</button>
+              </article>
+              <article class="daily-panel">
+                <p class="cycle-eyebrow">Deudas de memoria</p>
+                <h3>Repasos pendientes</h3>
+                <div id="cycle-next-reviews" class="cycle-note"></div>
+                <div id="cycle-daily-review-list" class="daily-review-list"></div>
+                <button class="cycle-secondary" type="button" data-cycle-jump="repasos">Todos los repasos</button>
+              </article>
+              <article class="daily-panel">
+                <p class="cycle-eyebrow">Fuentes</p>
+                <h3>Material para trabajar</h3>
+                <div id="cycle-daily-materials" class="daily-materials"></div>
+              </article>
+            </aside>
+          </div>
+
+          <details class="daily-more">
+            <summary>Ver avance general y etapas hasta los exámenes</summary>
+            <div class="cycle-period">
+              <div><strong id="cycle-period-name">Ciclo de finales</strong><span id="cycle-days-remaining" style="display:block;margin-top:5px"></span></div>
+            </div>
+            <div id="cycle-summary" class="cycle-summary" aria-label="Resumen general"></div>
+            <div class="cycle-phases" aria-label="Etapas de preparación">
+              <div><span>Primera vuelta</span><strong>3 dic. – 15 ene.</strong><small>Penal I y II en paralelo</small></div>
+              <div class="cycle-phase-holiday"><span>Vacaciones</span><strong>16 – 26 ene.</strong><small>Sin estudio</small></div>
+              <div><span>Repaso de Penal I</span><strong>27 ene. – 15 feb.</strong><small>Simulacros y repaso</small></div>
+              <div class="cycle-phase-exam"><span>Primer final</span><strong>16 feb. 2027</strong><small>Penal I</small></div>
+              <div><span>Intensivo Penal II</span><strong>17 feb. – 2 mar.</strong><small>Casos y práctica oral</small></div>
+              <div class="cycle-phase-exam"><span>Segundo final</span><strong>3 mar. 2027</strong><small>Penal II</small></div>
+            </div>
+            <p class="cycle-note">Correlativa: Penal I debe estar aprobada para rendir Penal II.</p>
+          </details>
         </section>
 
         <section class="cycle-view" id="view-calendario">
@@ -360,7 +389,7 @@
   </div>
   <script src="penal-program-2026.js?v=20261203-1"></script>
   <script src="penal2-program-2026.js?v=20261203-1"></script>
-  <script src="cycle.js?v=20261203-7"></script>
+  <script src="cycle.js?v=20261203-8"></script>
   <script src="lifestyle.js?v=20261123-3"></script>
 </body>
 </html>

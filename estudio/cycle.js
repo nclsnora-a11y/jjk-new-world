@@ -369,6 +369,7 @@ function renderDaily(){
   const selected=mode===name;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',selected?'true':'false');
  }
  el('cycle-daily-start').value=start;
+ el('cycle-daily-notes').value=data.dailyNotes?.[day]||'';
  const c=dailyCandidates();
  const breakDay=isVacation(day),examDay=isExam(day),outside=!within(day);
  const stopped=breakDay||examDay||outside;
@@ -388,9 +389,10 @@ function renderDaily(){
  el('cycle-daily-heading').textContent=stopped?(breakDay?'Hoy toca descansar':examDay?'Día de examen':'Fuera del período de estudio'):'Tu plan de '+(mode==='light'?'1 h 30 min':'3 h 30 min');
  el('cycle-daily-subtitle').textContent=stopped?'No se asignan actividades de estudio en este día.':'Bloques ordenados desde las '+start+' · '+(mode==='light'?'jornada liviana':'jornada completa')+' · descansos aparte';
  el('cycle-daily-start').disabled=stopped;
+ el('cycle-daily-notes').disabled=stopped;
  modeFull.disabled=stopped;modeLight.disabled=stopped;
  const notice=el('cycle-daily-notice');
- notice.hidden=!stopped&&!c.plans.length;
+ notice.hidden=!(stopped||!c.plans.length);
  notice.textContent=breakDay?'Vacaciones del 16 al 26 de enero: no hay tareas programadas.':examDay?'Reservamos la fecha para rendir; no se programan bloques de estudio.':outside?'El ciclo va desde el 3 de diciembre de 2026 hasta el 3 de marzo de 2027.':!c.plans.length?'No hay una unidad asignada en el calendario. Los bloques son de consolidación; elegí una unidad o agregá una tarea para estudiar contenido nuevo.':'';
  const agenda=[];
  let elapsed=0;
@@ -583,6 +585,12 @@ el('cycle-plan-form').addEventListener('submit',e=>{
  data.sessions.push({id:uid(),created:Date.now(),date,courseId:cid,topicId:tid,type:el('cycle-plan-type').value,minutes,done:false});
  selectedDate=date;calendarCursor=monthAnchor(date);
  persist();renderAll();
+});
+el('cycle-daily-notes').addEventListener('input',event=>{
+ if(!data.dailyNotes)data.dailyNotes={};
+ data.dailyNotes[today()]=String(event.target.value||'').slice(0,1800);
+ const ok=persist();
+ el('cycle-daily-notes-status').textContent=ok?'Guardado automáticamente.':'No se pudo guardar.';
 });
 el('cycle-daily-start').addEventListener('change',event=>{
  const val=event.target.value;

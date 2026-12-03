@@ -199,6 +199,11 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(t.matches('input[data-session-toggle]')){
+  const s=data.sessions.find(x=>x.id===t.dataset.sessionToggle);
+  if(s){s.done=t.checked;persist();renderAll()}
+  return;
+ }
  if(t.matches('[data-topic-status]')){
   const [cid,tid]=t.dataset.topicStatus.split('/'),ref=topic(cid,tid);
   if(ref&&LEVELS.includes(t.value)){ref.status=t.value;persist();renderAll()}
@@ -214,7 +219,6 @@ document.addEventListener('click',e=>{
  if(btn.id==='cycle-calendar-prev'){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar();return}
  if(btn.id==='cycle-calendar-next'){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar();return}
  if(btn.id==='cycle-calendar-today'){calendarCursor=monthAnchor(today());selectedDate=within(today())?today():data.start;renderCalendar();return}
- if(btn.dataset.sessionToggle){const s=data.sessions.find(x=>x.id===btn.dataset.sessionToggle);if(s){s.done=!s.done;persist();renderAll()}return}
  if(btn.dataset.sessionRemove){data.sessions=data.sessions.filter(s=>s.id!==btn.dataset.sessionRemove);persist();renderAll();return}
  if(btn.dataset.topicStudied){const [cid,tid]=btn.dataset.topicStudied.split('/');studiedTopic(cid,tid);return}
  if(btn.dataset.topicRemove){const [cid,tid]=btn.dataset.topicRemove.split('/');removeTopic(cid,tid);return}

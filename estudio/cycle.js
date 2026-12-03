@@ -3,13 +3,15 @@
 // Nuevo ciclo independiente del archivo de estudio de noviembre.
 const KEY='nico-hub-study-cycle-v1';
 const PENAL=window.NICO_PENAL_PROGRAM_2026;
+const PENAL2=window.NICO_PENAL2_PROGRAM_2026;
 const EXAM_DATE='2027-02-16';
+const EXAM2_DATE='2027-03-03';
 const BREAK_START='2026-12-15',BREAK_END='2026-12-25';
 function isVacation(date){return date>=BREAK_START&&date<=BREAK_END}
-function isExam(date){return date===EXAM_DATE}
+function isExam(date){return date===EXAM_DATE||date===EXAM2_DATE}
 function allowedStudyDay(date){return within(date)&&!isVacation(date)&&!isExam(date)}
 const LEVELS=['pendiente','en curso','dominada','reforzar'];
-const TYPES=['Estudio','Repaso','Práctica oral'];
+const TYPES=['Estudio','Repaso','Práctica oral','Caso práctico'];
 const el=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -20,7 +22,7 @@ const today=()=>iso(new Date());
 const pretty=s=>new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',year:'numeric'}).format(fromISO(s));
 const monthName=d=>new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'}).format(d);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const initCycle=()=>({start:'2026-12-03',end:EXAM_DATE,courses:[],sessions:[],reviews:[],penalPresetApplied:false});
+const initCycle=()=>({start:'2026-12-03',end:EXAM2_DATE,courses:[],sessions:[],reviews:[],penalPresetApplied:false,penal2PresetApplied:false});
 function read(){
  try{
   const s=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -32,9 +34,9 @@ let data=read(),active='hoy',selectedDate=today(),calendarCursor=new Date(fromIS
 function persist(){
  try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){alert('No pude guardar los cambios en este navegador.');return false}
 }
-function presetSession(date,courseId,topicId,type,minutes){
- if(!data.sessions.some(s=>s.date===date&&s.courseId===courseId&&s.topicId===topicId&&s.type===type)){
-  data.sessions.push({id:uid(),created:data.sessions.length,date,courseId,topicId,type,minutes,done:false,preset:true});
+function presetSession(date,courseId,topicId,type,minutes,focus=''){
+ if(!data.sessions.some(s=>s.date===date&&s.courseId===courseId&&s.topicId===topicId&&s.type===type&&String(s.focus||'')===focus)){
+  data.sessions.push({id:uid(),created:data.sessions.length,date,courseId,topicId,type,minutes,focus,done:false,preset:true});
  }
 }
 function dateRange(start,end){
@@ -81,6 +83,67 @@ function applyInitialProgram(){
  persist();
 }
 applyInitialProgram();
+function applySecondProgram(){
+ if(data.penal2PresetApplied||!PENAL2?.topics?.length)return;
+ if(data.start>'2026-12-03')data.start='2026-12-03';
+ if(data.end<EXAM2_DATE)data.end=EXAM2_DATE;
+ let c=data.courses.find(x=>x.id===PENAL2.courseId||/^(derecho\s+)?penal\s*(?:ii|2)(?!i)/i.test(x.name));
+ if(!c){
+  c={id:PENAL2.courseId,name:PENAL2.name,exam:EXAM2_DATE,source:PENAL2.source,prerequisite:PENAL2.prerequisite,topics:[]};
+  data.courses.push(c);
+ }
+ c.exam=EXAM2_DATE;c.source=PENAL2.source;c.prerequisite=PENAL2.prerequisite;
+ if(!Array.isArray(c.topics))c.topics=[];
+ for(const [i,u] of PENAL2.topics.entries()){
+  const id='penal2-u'+(i+1);
+  if(c.topics.some(t=>t.id===id||t.title.toLocaleLowerCase('es').startsWith('unidad '+u.roman.toLocaleLowerCase('es')+':')))continue;
+  c.topics.push({id,title:'Unidad '+u.roman+': '+u.title,details:u.details,pages:u.pages,weight:u.weight,status:'pendiente',lastStudied:null});
+ }
+ // Primera vuelta paralela: se prioriza Penal I y se distribuyen los capítulos
+ // de Penal II sobre los días menos cargados, sin ocupar las vacaciones.
+ const chunks=PENAL2.topics.flatMap((u,i)=>u.parts.map((focus,j)=>({
+  topicId:'penal2-u'+(i+1),
+  minutes:u.weight>=5?75:u.weight>=4?65:u.weight>=3?60:50,
+  focus:'Parte '+(j+1)+'/'+u.parts.length+' · '+focus
+ })));
+ const dates=dateRange('2026-12-04','2027-02-10');
+ let lastIndex=-1;
+ for(let i=0;i<chunks.length;i++){
+  const chunk=chunks[i],target=Math.round((i+0.4)*(dates.length-1)/chunks.length),room=chunks.length-i-1;
+  let best=-1,score=Number.POSITIVE_INFINITY;
+  for(let idx=lastIndex+1;idx<=dates.length-1-room;idx++){
+   const day=dates[idx],current=data.sessions.filter(x=>x.date===day);
+   const load=current.reduce((a,x)=>a+(Number(x.minutes)||0),0);
+   const rank=Math.abs(idx-target)*3+load/9+(current.some(x=>x.courseId!==c.id)?4:0);
+   if(rank<score){score=rank;best=idx}
+  }
+  if(best<0)break;
+  const t=c.topics.find(x=>x.id===chunk.topicId);
+  if(t)presetSession(dates[best],c.id,t.id,'Estudio',chunk.minutes,chunk.focus);
+  lastIndex=best;
+ }
+ // Segunda vuelta después de Penal I: repaso de las dieciséis unidades,
+ // casos que figuran en el anexo y prácticas de dos bolillas.
+ const days=dateRange('2027-02-17','2027-03-02');
+ for(const [i,u] of PENAL2.topics.entries()){
+  const date=days[Math.floor(i*days.length/PENAL2.topics.length)];
+  const t=c.topics.find(x=>x.id==='penal2-u'+(i+1));
+  if(date&&t)presetSession(date,c.id,t.id,'Repaso',u.weight>=4?50:35,'Segunda vuelta · comparar figuras, requisitos y penas');
+ }
+ const practiceDates=['2027-02-17','2027-02-19','2027-02-21','2027-02-23','2027-02-25','2027-02-27','2027-02-28','2027-03-01'];
+ for(const [i,pr] of PENAL2.practiceCases.entries()){
+  const index=PENAL2.topics.findIndex(t=>t.roman===pr.unit);
+  const t=c.topics.find(t=>t.id==='penal2-u'+(index+1));
+  if(t)presetSession(practiceDates[i],c.id,t.id,'Caso práctico',40,pr.topic+' · '+pr.details);
+ }
+ for(const [date,index] of [['2027-02-24',4],['2027-02-28',10],['2027-03-02',14]]){
+  const t=c.topics.find(t=>t.id==='penal2-u'+index);
+  if(t)presetSession(date,c.id,t.id,'Práctica oral',40,'Simulacro oral: dos bolillas');
+ }
+ data.penal2PresetApplied=true;
+ persist();
+}
+applySecondProgram();
 function course(id){return data.courses.find(x=>x.id===id)}
 function topic(cid,tid){return course(cid)?.topics?.find(x=>x.id===tid)}
 function courseLabel(id){return course(id)?.name||'Materia eliminada'}

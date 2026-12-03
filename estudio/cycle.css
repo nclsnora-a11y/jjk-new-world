@@ -118,3 +118,31 @@
  .cycle-course-top{flex-direction:column;gap:10px}
 }
 @media(max-width:420px){.cycle-form-fields{grid-template-columns:1fr}.cycle-calendar-actions button{padding:7px 8px}.cycle-calendar-header h3{font-size:18px}}
+
+
+/* Ciclo Penal I: vacaciones, examen y programa de 22 unidades */
+.cycle-day.vacation,.cycle-day.vacation:disabled{opacity:1;background:#1a2532;border:1px dashed #546273;color:#c6d0dd;cursor:not-allowed}
+.cycle-day.vacation span{font-size:9px;font-weight:850;color:#aebdc9;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.cycle-day.exam,.cycle-day.exam:disabled{opacity:1;background:rgba(203,160,73,.17);border:1px solid #b8944b;color:#ffe8ad;cursor:default}
+.cycle-day.exam span{font-size:9px;font-weight:900;color:#f6d685}
+.cycle-break-notice{background:#1b2837;border:1px dashed #6e7e8c;border-radius:12px;color:#c6d3df;padding:19px;line-height:1.55;font-size:13px}
+.cycle-topic-text{min-width:0;display:grid;gap:5px}
+.cycle-topic-text small{font-size:11px;line-height:1.5;color:#91a8c1;overflow-wrap:anywhere}
+.cycle-topic-text .cycle-topic-title{font-weight:850}
+.cycle-oral-select{display:flex;align-items:center;gap:12px;margin-bottom:13px;color:#aac0d5;font-size:12px;font-weight:800}
+.cycle-oral-select select{border-radius:11px;border:1px solid #3d4769;background:#101d34;color:#e1eaff;padding:10px 12px;max-width:340px;min-width:220px}
+.cycle-oral-display{display:block;text-align:center;min-height:0}
+.cycle-oral-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:17px 0}
+.cycle-oral-unit{padding:24px;border:1px solid #4c4d81;border-radius:16px;background:#121c31;display:flex;align-items:center;flex-direction:column;gap:12px;min-width:0}
+.cycle-oral-unit>span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:900;color:#c2b4ff}
+.cycle-oral-unit h3{font-size:20px;margin:0;max-width:100%}
+.cycle-oral-unit small{font-size:12px;color:#a7b9d0;line-height:1.55;max-width:100%}
+.cycle-oral-unit .cycle-secondary{white-space:normal}
+@media(max-width:760px){
+ .cycle-oral-pair{grid-template-columns:1fr}
+ .cycle-oral-select{flex-direction:column;align-items:flex-start}
+ .cycle-oral-select select{width:100%;max-width:100%}
+ .cycle-oral-unit{padding:20px}
+ .cycle-day.vacation span,.cycle-day.exam span{font-size:7px;line-height:1.1}
+ .cycle-topic-text small{font-size:10px}
+}

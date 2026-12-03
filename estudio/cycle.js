@@ -172,11 +172,14 @@ function migrateCorrectedVacation(){
  for(const session of data.sessions){
   if(session.preset||!isVacation(session.date))continue;
   const end=(data.courses.find(c=>c.id===session.courseId)?.exam||EXAM2_DATE);
-  let chosen='',minimum=Infinity;
-  for(let date='2027-01-27';date<end;date=plusDays(date,1)){
+  let chosen='',bestScore=Infinity,index=0;
+  for(let date='2027-01-27';date<end;date=plusDays(date,1),index++){
    if(!allowedStudyDay(date))continue;
    const load=data.sessions.filter(s=>s.date===date).reduce((total,s)=>total+(Number(s.minutes)||0),0);
-   if(load<minimum){minimum=load;chosen=date;}
+   const after=load+(Number(session.minutes)||0);
+   // Preferir la primera semana posterior a vacaciones y evitar sobrecarga.
+   const score=index*16+load/5+(after>180?1000+(after-180)*10:0);
+   if(score<bestScore){bestScore=score;chosen=date;}
   }
   if(chosen)session.date=chosen;
  }

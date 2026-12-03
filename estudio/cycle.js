@@ -157,21 +157,23 @@ function sortSessions(s){return s.slice().sort((a,b)=>a.date.localeCompare(b.dat
 function monthAnchor(date){const p=fromISO(date);return new Date(p.getFullYear(),p.getMonth(),1)}
 function sessionItem(s){
  const title=courseLabel(s.courseId)+' · '+topicLabel(s.courseId,s.topicId);
- return '<div class="cycle-session'+(s.done?' is-done':'')+'"><label class="cycle-session-main"><input type="checkbox" data-session-toggle="'+esc(s.id)+'" '+(s.done?'checked':'')+'><span><strong>'+esc(title)+'</strong><small>'+esc(s.type)+' · '+esc(s.minutes)+' min'+(s.done?' · Terminado':'')+'</small></span></label><button type="button" class="cycle-icon-btn" data-session-remove="'+esc(s.id)+'" aria-label="Quitar bloque">×</button></div>';
+ return '<div class="cycle-session'+(s.done?' is-done':'')+'"><label class="cycle-session-main"><input type="checkbox" data-session-toggle="'+esc(s.id)+'" '+(s.done?'checked':'')+'><span><strong>'+esc(title)+'</strong><small>'+esc(s.type)+' · '+esc(s.minutes)+' min'+(s.done?' · Terminado':'')+'</small>'+(s.focus?'<small class="cycle-session-focus">'+esc(s.focus)+'</small>':'')+'</span></label><button type="button" class="cycle-icon-btn" data-session-remove="'+esc(s.id)+'" aria-label="Quitar bloque">×</button></div>';
 }
 function renderHome(){
  const done=data.sessions.filter(s=>s.done).length;
  const p=progress();
  const reviewsDue=data.reviews.filter(r=>!r.done&&r.date<=today()).length;
- const remaining=Math.max(0,Math.ceil((fromISO(data.end)-fromISO(today()))/86400000));
+ const daysToPenalI=Math.max(0,Math.ceil((fromISO(EXAM_DATE)-fromISO(today()))/86400000));
+ const daysToPenalII=Math.max(0,Math.ceil((fromISO(EXAM2_DATE)-fromISO(today()))/86400000));
  const available=dateRange(today()>data.start?today():data.start,data.end).length;
  const sessions=sortSessions(data.sessions.filter(s=>s.date===today()));
  el('cycle-summary').innerHTML=[
   ['Materias',data.courses.length],['Temas dominados',p.mastered+' / '+p.total],['Bloques cumplidos',done+' / '+data.sessions.length],['Repasos pendientes',reviewsDue]
  ].map(x=>'<article class="cycle-metric"><span>'+x[0]+'</span><strong>'+x[1]+'</strong></article>').join('');
- el('cycle-period-name').textContent='Penal I · examen 16 de febrero de 2027';
- el('cycle-days-remaining').textContent=remaining+' días hasta el examen · '+available+' días hábiles para estudiar desde hoy';
- el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso programado del 15 al 25 de diciembre. Hoy no hay bloques de estudio.</div>':sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. El calendario mantiene días libres para incorporar la segunda materia.</div>';
+ el('cycle-period-name').textContent='Penal I: 16 feb. 2027 · Penal II: 3 mar. 2027';
+ el('cycle-days-remaining').textContent=(daysToPenalI?'Penal I en '+daysToPenalI+' días · ':'Penal I: fecha alcanzada · ')+
+   'Penal II en '+daysToPenalII+' días · '+available+' días disponibles para estudiar';
+ el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso programado del 15 al 25 de diciembre. Hoy no hay bloques de estudio.</div>':isExam(today())?'<div class="cycle-break-notice">Hoy es día de examen. No se programaron bloques.</div>':sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. Podés usar el día para recuperar temas o descansar.</div>';
  el('cycle-next-reviews').innerHTML=reviewsDue?'<strong>'+reviewsDue+' repaso'+(reviewsDue>1?'s':'')+' por hacer</strong><p>Podés resolverlos desde la pestaña Repasos.</p>':'<strong>Sin repasos atrasados</strong><p>Cuando estudies un tema, se programarán repasos a 1, 3 y 7 días.</p>';
 }
 function renderCalendar(){
@@ -187,8 +189,9 @@ function renderCalendar(){
   const valid=allowedStudyDay(date),vacation=isVacation(date),exam=isExam(date);
   const selected=date===selectedDate;
   const classes='cycle-day'+(!within(date)?' outside':'')+(vacation?' vacation':'')+(exam?' exam':'')+(list.length?' has-blocks':'')+(list.length&&done===list.length?' complete':'')+(selected?' selected':'')+(date===today()?' is-today':'');
-  const status=vacation?'Vacaciones':exam?'EXAMEN':list.length?done+'/'+list.length+' bloques':'';
-  cells.push('<button type="button" data-cycle-day="'+date+'" class="'+classes+'" '+(!valid?'disabled':'')+' aria-label="'+pretty(date)+(vacation?', vacaciones':exam?', examen Penal I':list.length?', '+done+' de '+list.length+' bloques terminados':'')+'"><strong>'+day+'</strong><span>'+status+'</span></button>');
+  const examLabel=date===EXAM_DATE?'Penal I':date===EXAM2_DATE?'Penal II':'';
+  const status=vacation?'Vacaciones':exam?examLabel:list.length?done+'/'+list.length+' bloques':'';
+  cells.push('<button type="button" data-cycle-day="'+date+'" class="'+classes+'" '+(!valid?'disabled':'')+' aria-label="'+pretty(date)+(vacation?', vacaciones':exam?', examen '+examLabel:list.length?', '+done+' de '+list.length+' bloques terminados':'')+'"><strong>'+day+'</strong><span>'+status+'</span></button>');
  }
  el('cycle-calendar-grid').innerHTML=cells.join('');
  const daySessions=sortSessions(data.sessions.filter(s=>s.date===selectedDate));
@@ -265,7 +268,7 @@ function studiedTopic(cid,tid){
  for(const gap of [1,3,7]){
   let date=plusDays(day,gap);
   while(isVacation(date))date=plusDays(date,1);
-  if(!allowedStudyDay(date))continue;
+  if(!allowedStudyDay(date)||date>=(course(cid)?.exam||data.end))continue;
   if(!data.reviews.some(r=>r.topicId===tid&&r.courseId===cid&&r.date===date)){
    data.reviews.push({id:uid(),courseId:cid,topicId:tid,date,done:false});
   }
@@ -314,8 +317,9 @@ el('cycle-period-form').addEventListener('submit',e=>{
 el('cycle-plan-form').addEventListener('submit',e=>{
  e.preventDefault();
  const date=el('cycle-plan-date').value,cid=el('cycle-plan-subject').value,tid=el('cycle-plan-topic').value;
- if(!allowedStudyDay(date)){alert('Este día está fuera del plan, pertenece a las vacaciones o es la fecha del examen. Elegí otro día.');return}
+ if(!allowedStudyDay(date)){alert('Este día está fuera del plan, es de vacaciones o corresponde a un examen. Elegí otro día.');return}
  if(!topic(cid,tid)){alert('Elegí una materia y un tema.');return}
+ if(course(cid)?.exam&&date>=course(cid).exam){alert('No se pueden programar temas en la fecha del examen de esta materia ni después.');return}
  const minutes=Math.max(5,Math.min(240,Number(el('cycle-plan-minutes').value)||40));
  data.sessions.push({id:uid(),created:Date.now(),date,courseId:cid,topicId:tid,type:el('cycle-plan-type').value,minutes,done:false});
  selectedDate=date;calendarCursor=monthAnchor(date);
@@ -365,7 +369,7 @@ document.addEventListener('click',e=>{
  if(btn.id==='cycle-export'){showBackup();return}
  if(btn.id==='cycle-reset'){
   if(!confirm('¿Reiniciar el ciclo actual? Las materias, bloques y repasos nuevos se borrarán. Los datos de noviembre, Gimnasio y Alimentación quedan intactos.'))return;
-  data=initCycle();data.penalPresetApplied=true;persist();oral=null;selectedDate=today();calendarCursor=monthAnchor(today());el('cycle-period-start').value=data.start;el('cycle-period-end').value=data.end;renderAll();
+  data=initCycle();data.penalPresetApplied=true;data.penal2PresetApplied=true;persist();oral=null;selectedDate=today();calendarCursor=monthAnchor(today());el('cycle-period-start').value=data.start;el('cycle-period-end').value=data.end;renderAll();
  }
 });
 el('cycle-import').addEventListener('change',e=>{

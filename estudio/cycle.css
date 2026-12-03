@@ -146,3 +146,15 @@
  .cycle-day.vacation span,.cycle-day.exam span{font-size:7px;line-height:1.1}
  .cycle-topic-text small{font-size:10px}
 }
+
+
+/* Etapas visibles del ciclo de preparación */
+.cycle-phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.cycle-phases>div{border:1px solid #344059;background:#111e32;border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.cycle-phases span{color:#a8bcda;font-size:11px;font-weight:800}
+.cycle-phases strong{font-size:13px;color:#f0f4ff;letter-spacing:-.02em}
+.cycle-phases small{font-size:11px;color:#859bb9}
+.cycle-phases .cycle-phase-holiday{border-color:#66717f;background:#1a2532}
+.cycle-phases .cycle-phase-exam{border-color:#9a7740;background:#302718}
+.cycle-phases .cycle-phase-exam strong{color:#ffdc97}
+@media(max-width:760px){.cycle-phases{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.cycle-phases>div{padding:12px}.cycle-phases strong{font-size:12px}}

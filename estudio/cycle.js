@@ -151,7 +151,7 @@ function renderCourses(){
   const count=c.topics.filter(t=>t.status==='dominada').length;
   return '<article class="cycle-course"><div class="cycle-course-top"><div><h3>'+esc(c.name)+'</h3><p>'+count+' / '+c.topics.length+' temas dominados</p></div><button type="button" class="cycle-subtle-danger" data-course-remove="'+esc(c.id)+'">Eliminar materia</button></div>'+
    '<div class="cycle-exam-field"><label>Fecha de examen (opcional) <input type="date" data-exam-date="'+esc(c.id)+'" value="'+esc(c.exam||'')+'"></label></div>'+
-   '<div class="cycle-topic-list">'+(c.topics.length?c.topics.map(t=>'<div class="cycle-topic"><span class="cycle-topic-title">'+esc(t.title)+'</span><select aria-label="Estado del tema" data-topic-status="'+esc(c.id)+'/'+esc(t.id)+'">'+LEVELS.map(l=>'<option value="'+l+'" '+(t.status===l?'selected':'')+'>'+l+'</option>').join('')+'</select><button type="button" class="cycle-topic-studied" data-topic-studied="'+esc(c.id)+'/'+esc(t.id)+'" title="Registrar estudio y crear repasos">Estudié hoy</button><button type="button" class="cycle-icon-btn" data-topic-remove="'+esc(c.id)+'/'+esc(t.id)+'" aria-label="Eliminar tema">×</button></div>').join(''):'<div class="cycle-empty">Agregá los temas o unidades de esta materia.</div>')+'</div>'+
+   '<div class="cycle-topic-list">'+(c.topics.length?c.topics.map(t=>'<div class="cycle-topic"><div class="cycle-topic-text"><span class="cycle-topic-title">'+esc(t.title)+'</span>'+(t.details?'<small>'+esc(t.details)+(t.pages?' · Programa, pág. '+esc(t.pages):'')+'</small>':'')+'</div><select aria-label="Estado del tema" data-topic-status="'+esc(c.id)+'/'+esc(t.id)+'">'+LEVELS.map(l=>'<option value="'+l+'" '+(t.status===l?'selected':'')+'>'+l+'</option>').join('')+'</select><button type="button" class="cycle-topic-studied" data-topic-studied="'+esc(c.id)+'/'+esc(t.id)+'" title="Registrar estudio y crear repasos">Estudié hoy</button><button type="button" class="cycle-icon-btn" data-topic-remove="'+esc(c.id)+'/'+esc(t.id)+'" aria-label="Eliminar tema">×</button></div>').join(''):'<div class="cycle-empty">Agregá los temas o unidades de esta materia.</div>')+'</div>'+
    '<form class="cycle-topics-form" data-topics-add="'+esc(c.id)+'"><label>Agregar temas (uno por línea)</label><textarea name="topics" rows="3" placeholder="Unidad 1 · Conceptos generales&#10;Unidad 2 · Tema siguiente" required></textarea><button type="submit" class="cycle-secondary">Agregar temas</button></form>'+
   '</article>';
  }).join(''):'<div class="cycle-empty">No hay materias cargadas. Escribí el nombre de la primera y agregá sus temas: el calendario se construye a partir de eso.</div>';
@@ -163,12 +163,28 @@ function renderReviews(){
  el('cycle-review-summary').textContent=pending.length+' pendientes · '+finished+' realizados';
  el('cycle-review-list').innerHTML=pending.length?pending.map(r=>'<div class="cycle-review'+(r.date<=today()?' overdue':'')+'"><div><strong>'+esc(courseLabel(r.courseId))+' · '+esc(topicLabel(r.courseId,r.topicId))+'</strong><small>'+pretty(r.date)+(r.date<today()?' · Pendiente desde esa fecha':'')+'</small></div><button type="button" class="cycle-secondary" data-review-done="'+esc(r.id)+'">Hecho ✓</button></div>').join(''):'<div class="cycle-empty">No hay repasos pendientes. Al marcar «Estudié hoy» en un tema, se crearán automáticamente tres repasos.</div>';
 }
+function oralPool(){
+ const selected=el('cycle-oral-course')?.value;
+ return allTopics().filter(x=>!selected||x.course.id===selected);
+}
+function drawOralPair(pool){
+ const shuffled=pool.slice();
+ for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+ return shuffled.slice(0,Math.min(2,shuffled.length));
+}
 function renderOral(){
- const pool=allTopics();
- el('cycle-oral-count').textContent=pool.length+' temas disponibles';
+ const selector=el('cycle-oral-course');
+ const prev=selector.value;
+ const candidates=data.courses.filter(c=>c.topics.length);
+ selector.innerHTML=candidates.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ const chosen=candidates.some(x=>x.id===prev)?prev:(candidates.some(x=>x.id===PENAL?.courseId)?PENAL.courseId:candidates[0]?.id||'');
+ selector.value=chosen;
+ const pool=oralPool();
+ el('cycle-oral-count').textContent=pool.length+' unidades o temas disponibles';
  if(!pool.length){el('cycle-oral-card').innerHTML='<div class="cycle-empty">Agregá materias y temas para usar el bolillero oral.</div>';return}
- if(!oral||!topic(oral.course.id,oral.topic.id))oral=pool[Math.floor(Math.random()*pool.length)];
- el('cycle-oral-card').innerHTML='<p class="cycle-eyebrow">'+esc(oral.course.name)+'</p><h3>'+esc(oral.topic.title)+'</h3><p>Explicá el tema en voz alta, sin mirar el material. Después comprobá qué te faltó y registrá el estudio si corresponde.</p><div class="cycle-oral-actions"><button type="button" class="cycle-primary" id="cycle-oral-next">Sacar otro tema</button><button type="button" class="cycle-secondary" data-topic-studied="'+esc(oral.course.id)+'/'+esc(oral.topic.id)+'">Estudié hoy</button></div>';
+ if(!Array.isArray(oral)||oral.length!==Math.min(2,pool.length)||oral.some(x=>!topic(x.course.id,x.topic.id)||x.course.id!==chosen))oral=drawOralPair(pool);
+ const items=oral.map((item,i)=>'<div class="cycle-oral-unit"><span>Bolilla '+(i+1)+'</span><p class="cycle-eyebrow">'+esc(item.course.name)+'</p><h3>'+esc(item.topic.title)+'</h3><small>'+esc(item.topic.details||'Explicá el concepto, los requisitos y un ejemplo.')+'</small><button type="button" class="cycle-secondary" data-topic-studied="'+esc(item.course.id)+'/'+esc(item.topic.id)+'">Estudié esta unidad</button></div>').join('');
+ el('cycle-oral-card').innerHTML='<p class="cycle-eyebrow">Simulación de mesa oral · dos bolillas</p><div class="cycle-oral-pair">'+items+'</div><p>Explicá cada bolilla en voz alta, sin mirar el material. Después revisá los subtemas del programa oficial.</p><div class="cycle-oral-actions"><button type="button" class="cycle-primary" id="cycle-oral-next">Sacar dos nuevas bolillas</button></div>';
 }
 function renderAll(){renderHome();renderCalendar();renderCourses();renderReviews();renderOral()}
 function setView(name){
@@ -184,7 +200,9 @@ function studiedTopic(cid,tid){
  t.lastStudied=day;
  if(t.status==='pendiente')t.status='en curso';
  for(const gap of [1,3,7]){
-  const date=plusDays(day,gap);
+  let date=plusDays(day,gap);
+  while(isVacation(date))date=plusDays(date,1);
+  if(!allowedStudyDay(date))continue;
   if(!data.reviews.some(r=>r.topicId===tid&&r.courseId===cid&&r.date===date)){
    data.reviews.push({id:uid(),courseId:cid,topicId:tid,date,done:false});
   }
@@ -241,6 +259,7 @@ el('cycle-plan-form').addEventListener('submit',e=>{
  persist();renderAll();
 });
 el('cycle-plan-subject').addEventListener('change',fillTopics);
+el('cycle-oral-course').addEventListener('change',()=>{oral=null;renderOral()});
 document.addEventListener('submit',e=>{
  const f=e.target.closest('[data-topics-add]');if(!f)return;
  e.preventDefault();
@@ -278,7 +297,7 @@ document.addEventListener('click',e=>{
  if(btn.dataset.topicRemove){const [cid,tid]=btn.dataset.topicRemove.split('/');removeTopic(cid,tid);return}
  if(btn.dataset.courseRemove){removeCourse(btn.dataset.courseRemove);return}
  if(btn.dataset.reviewDone){const r=data.reviews.find(r=>r.id===btn.dataset.reviewDone);if(r){r.done=true;persist();renderAll()}return}
- if(btn.id==='cycle-oral-next'){const pool=allTopics();if(pool.length){let next=pool[Math.floor(Math.random()*pool.length)];if(pool.length>1&&oral?.topic?.id===next.topic.id)next=pool[(pool.indexOf(next)+1)%pool.length];oral=next;renderOral()}return}
+ if(btn.id==='cycle-oral-next'){oral=null;renderOral();return}
  if(btn.dataset.cycleJump){setView(btn.dataset.cycleJump);return}
  if(btn.id==='cycle-export'){showBackup();return}
  if(btn.id==='cycle-reset'){

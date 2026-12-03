@@ -116,3 +116,5 @@
 .daily-notebook textarea:focus{border-color:#8b8ee5}
 .daily-notebook textarea:disabled{opacity:.45}
 .daily-notebook small{display:block;color:#87a3c6;margin-top:7px;font-size:11px}
+
+.daily-panel-tip{font-size:11px;line-height:1.55;color:#9aafcc;border-top:1px solid #283e59;padding-top:11px;margin:12px 0 0}

@@ -213,7 +213,10 @@ function fillTopics(){
  if(topics.some(t=>t.id===old))el('cycle-plan-topic').value=old;
 }
 function renderCourses(){
- el('cycle-courses').innerHTML=data.courses.length?data.courses.map(c=>{
+ const filter=el('cycle-course-filter'),previous=filter.value;
+ filter.innerHTML=data.courses.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ filter.value=data.courses.some(c=>c.id===previous)?previous:(data.courses[0]?.id||'');
+ el('cycle-courses').innerHTML=data.courses.length?data.courses.filter(c=>c.id===filter.value).map(c=>{
   const count=c.topics.filter(t=>t.status==='dominada').length;
   return '<article class="cycle-course"><div class="cycle-course-top"><div><h3>'+esc(c.name)+'</h3><p>'+count+' / '+c.topics.length+' temas dominados</p></div><button type="button" class="cycle-subtle-danger" data-course-remove="'+esc(c.id)+'">Eliminar materia</button></div>'+
    '<div class="cycle-exam-field"><label>Fecha de examen (opcional) <input type="date" data-exam-date="'+esc(c.id)+'" value="'+esc(c.exam||'')+'"></label></div>'+
@@ -302,7 +305,9 @@ el('cycle-course-form').addEventListener('submit',e=>{
  const name=el('cycle-course-name').value.trim();
  if(!name)return;
  if(data.courses.some(c=>c.name.toLocaleLowerCase('es')===name.toLocaleLowerCase('es'))){alert('La materia ya existe.');return}
- data.courses.push({id:uid(),name,exam:el('cycle-course-exam').value||'',topics:[]});
+ const addedId=uid();
+ data.courses.push({id:addedId,name,exam:el('cycle-course-exam').value||'',topics:[]});
+ el('cycle-course-filter').value=addedId;
  el('cycle-course-name').value='';el('cycle-course-exam').value='';
  persist();renderAll();
 });
@@ -326,6 +331,7 @@ el('cycle-plan-form').addEventListener('submit',e=>{
  persist();renderAll();
 });
 el('cycle-plan-subject').addEventListener('change',fillTopics);
+el('cycle-course-filter').addEventListener('change',renderCourses);
 el('cycle-oral-course').addEventListener('change',()=>{oral=null;renderOral()});
 document.addEventListener('submit',e=>{
  const f=e.target.closest('[data-topics-add]');if(!f)return;

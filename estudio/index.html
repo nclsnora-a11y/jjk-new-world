@@ -7,7 +7,7 @@
   <title>Nico Hub · Estudio, gimnasio y alimentación</title>
   <link rel="stylesheet" href="styles.css?v=20261123-1">
   <link rel="stylesheet" href="lifestyle.css?v=20261123-3">
-  <link rel="stylesheet" href="cycle.css?v=20261203-1">
+  <link rel="stylesheet" href="cycle.css?v=20261203-2">
 </head>
 <body>
   <div class="app-shell">
@@ -47,8 +47,8 @@
       <div id="study-workspace">
         <section class="cycle-view active" id="view-hoy">
           <div class="cycle-hero">
-            <div><p class="cycle-eyebrow">Nuevo ciclo de estudio</p><h2>Dos meses. Un plan claro.</h2>
-              <p>Organizá tus materias nuevas, repartí los temas en el calendario y practicá el oral. El contenido lo definís vos: nada de exámenes anteriores mezclados.</p></div>
+            <div><p class="cycle-eyebrow">Preparación de finales · 2026/2027</p><h2>Penal I · final el 16 de febrero.</h2>
+              <p>Las 22 unidades del programa 2026 están cargadas con una primera vuelta, repasos y práctica oral. Del 15 al 25 de diciembre: vacaciones, sin estudio. Dejamos espacio para la otra materia.</p></div>
             <div class="cycle-hero-mark" aria-hidden="true">✦</div>
           </div>
           <div class="cycle-period">
@@ -77,7 +77,7 @@
               <button type="button" class="cycle-secondary" data-cycle-jump="repasos">Ver repasos</button>
             </article>
             <article class="cycle-card"><p class="cycle-eyebrow">Calendario</p><h3>Sin sobrecargar los días</h3>
-              <p class="cycle-note">Asigná los bloques según la dificultad de cada tema y tu tiempo real. No se programan materias por defecto.</p>
+              <p class="cycle-note">Penal I ya tiene su calendario base. Los días libres están disponibles para la segunda materia que vamos a incorporar y para ajustar la carga real.</p>
               <button type="button" class="cycle-secondary" data-cycle-jump="calendario">Abrir calendario</button>
             </article>
           </div>
@@ -85,7 +85,7 @@
 
         <section class="cycle-view" id="view-calendario">
           <div class="cycle-heading">
-            <div><h2>Calendario de estudio</h2><p>Programá bloques para cada día y marcalos como terminados. El calendario se adapta a las materias que cargues.</p></div>
+            <div><h2>Calendario de estudio</h2><p>Desde el 3 de diciembre de 2026 hasta el final del 16 de febrero de 2027. No se asignan bloques del 15 al 25 de diciembre; el 16 de febrero se reserva para el examen.</p></div>
           </div>
           <div class="cycle-grid">
             <article class="cycle-card">
@@ -99,7 +99,7 @@
               </div>
               <div class="cycle-calendar-weekdays" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
               <div class="cycle-calendar-grid" id="cycle-calendar-grid" aria-label="Calendario de bloques"></div>
-              <p class="cycle-calendar-footer">Violeta: día con bloques pendientes · Verde: todos los bloques completados · Sin color: día libre.</p>
+              <p class="cycle-calendar-footer">Violeta: estudio o repaso · Verde: completado · Gris: vacaciones (15–25 dic.) · Dorado: examen Penal I (16 feb.) · Sin color: día libre.</p>
             </article>
             <article class="cycle-card">
               <p class="cycle-eyebrow">Día seleccionado</p><h3 id="cycle-picked-date">Hoy</h3>
@@ -123,7 +123,7 @@
 
         <section class="cycle-view" id="view-unidades">
           <div class="cycle-heading">
-            <div><h2>Materias y contenidos</h2><p>Acá vamos a cargar las materias de los próximos dos meses. Agregá sus unidades o temas exactamente como aparecen en tu programa.</p></div>
+            <div><h2>Materias y contenidos</h2><p>Derecho Penal I ya está cargado con sus 22 unidades del programa oficial de la Universidad del Aconcagua (2026). Acá también incorporaremos la otra materia y sus temas.</p></div>
           </div>
           <div class="cycle-grid">
             <article class="cycle-card">
@@ -144,7 +144,7 @@
                 <button type="submit" class="cycle-secondary">Guardar período</button>
                 <span id="cycle-period-note" class="cycle-success"></span>
               </form>
-              <p class="cycle-note" style="margin:13px 0 0">El período empieza con el mes actual y el siguiente. Podés ajustar las fechas según tus exámenes.</p>
+              <p class="cycle-note" style="margin:13px 0 0">Período: 03/12/2026–16/02/2027. Descanso del 15 al 25 de diciembre (inclusive). Estas fechas ya están contempladas en el calendario.</p>
             </article>
           </div>
           <div id="cycle-courses"></div>
@@ -160,9 +160,10 @@
 
         <section class="cycle-view" id="view-simulador">
           <div class="cycle-heading">
-            <div><h2>Práctica oral</h2><p>Sacá un tema al azar de tus materias y explicalo sin mirar. El bolillero no inventa preguntas ni contenidos que todavía no cargaste.</p></div>
+            <div><h2>Práctica oral · dos bolillas</h2><p>El programa 2026 de Penal I indica que el alumno regular extrae dos bolillas en el final. Vamos a practicar con ese mismo formato, sin inventar unidades.</p></div>
             <span id="cycle-oral-count" class="hub-pill"></span>
           </div>
+          <div class="cycle-oral-select"><label for="cycle-oral-course">Materia para el simulacro</label><select id="cycle-oral-course" aria-label="Materia del bolillero"></select></div>
           <div id="cycle-oral-card" class="cycle-oral-display"></div>
           <div class="cycle-card" style="margin-top:18px">
             <h3>Respaldo del ciclo</h3>
@@ -347,7 +348,8 @@
       </section>
     </main>
   </div>
-  <script src="cycle.js?v=20261203-1"></script>
+  <script src="penal-program-2026.js?v=20261203-1"></script>
+  <script src="cycle.js?v=20261203-2"></script>
   <script src="lifestyle.js?v=20261123-3"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ const PENAL=window.NICO_PENAL_PROGRAM_2026;
 const PENAL2=window.NICO_PENAL2_PROGRAM_2026;
 const EXAM_DATE='2027-02-16';
 const EXAM2_DATE='2027-03-03';
-const BREAK_START='2026-12-15',BREAK_END='2026-12-25';
+const BREAK_START='2027-01-16',BREAK_END='2027-01-26';
 function isVacation(date){return date>=BREAK_START&&date<=BREAK_END}
 function isExam(date){return date===EXAM_DATE||date===EXAM2_DATE}
 function allowedStudyDay(date){return within(date)&&!isVacation(date)&&!isExam(date)}
@@ -22,7 +22,7 @@ const today=()=>iso(new Date());
 const pretty=s=>new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',year:'numeric'}).format(fromISO(s));
 const monthName=d=>new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'}).format(d);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const initCycle=()=>({start:'2026-12-03',end:EXAM2_DATE,courses:[],sessions:[],reviews:[],penalPresetApplied:false,penal2PresetApplied:false});
+const initCycle=()=>({start:'2026-12-03',end:EXAM2_DATE,courses:[],sessions:[],reviews:[],penalPresetApplied:false,penal2PresetApplied:false,holidayPlanVersion:2});
 function read(){
  try{
   const s=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -60,19 +60,20 @@ function applyInitialProgram(){
   if(c.topics.some(t=>t.id===id||t.title.toLocaleLowerCase('es').startsWith('unidad '+u.roman.toLocaleLowerCase('es')+':')))continue;
   c.topics.push({id,title:'Unidad '+u.roman+': '+u.title,details:u.details,pages:u.pages,weight:u.weight,status:'pendiente',lastStudied:null});
  }
- // Una primera vuelta de 22 unidades entre el 3/12 y el 25/1.
- // Se reserva un día intermedio para una segunda materia futura.
- const firstPass=dateRange('2026-12-03','2027-01-25').filter((_,i)=>i%2===0);
+ // Primera vuelta de Penal I terminada ANTES de las vacaciones del 16–26 de enero.
+ // Se alterna con Penal II desde diciembre.
+ const firstPass=dateRange('2026-12-03','2027-01-15').filter((_,i)=>i%2===0);
  for(const [i,u] of PENAL.topics.entries()){
   const t=c.topics.find(x=>x.id==='penal-u'+(i+1));if(!t||!firstPass[i])continue;
   presetSession(firstPass[i],c.id,t.id,'Estudio',u.weight===3?80:u.weight===2?60:40);
  }
  // Repaso final: dos unidades en días alternados; deja días disponibles
  // para la otra materia del usuario y sus propios repasos.
- const reviewDates=dateRange('2027-01-26','2027-02-15').filter((_,i)=>i%2===0);
+ const reviewDates=dateRange('2027-01-27','2027-02-15');
  for(const [i,u] of PENAL.topics.entries()){
   const t=c.topics.find(x=>x.id==='penal-u'+(i+1));
-  const date=reviewDates[Math.floor(i/2)];
+  // Dos unidades por sesión, repartidas a lo largo de las tres últimas semanas.
+  const date=reviewDates[Math.round(Math.floor(i/2)*(reviewDates.length-1)/10)];
   if(t&&date)presetSession(date,c.id,t.id,'Repaso',u.weight===3?35:25);
  }
  for(const [date,index] of [['2027-02-08',8],['2027-02-12',11],['2027-02-14',16]]){
@@ -144,6 +145,54 @@ function applySecondProgram(){
  persist();
 }
 applySecondProgram();
+// Reprogramar calendarios guardados con el error anterior de diciembre,
+// conservando los datos académicos, las marcas de completado y los bloques manuales.
+function migrateCorrectedVacation(){
+ if(data.holidayPlanVersion===2)return;
+ const oldPresets=data.sessions.filter(s=>s.preset);
+ const sessionKey=s=>[s.courseId,s.topicId,s.type,s.focus||''].join('::');
+ const oldLookup=new Map(oldPresets.map(s=>[sessionKey(s),s]));
+ data.sessions=data.sessions.filter(s=>!s.preset);
+ data.penalPresetApplied=false;
+ data.penal2PresetApplied=false;
+ applyInitialProgram();
+ applySecondProgram();
+ // Conservar la identidad y el estado de los bloques realizados.
+ for(const session of data.sessions){
+  if(!session.preset)continue;
+  const original=oldLookup.get(sessionKey(session));
+  if(!original)continue;
+  session.id=original.id;
+  session.done=Boolean(original.done);
+  if(original.done&&!isVacation(original.date)&&!isExam(original.date))session.date=original.date;
+  if(original.created!==undefined)session.created=original.created;
+ }
+ // Si el usuario agregó bloques manuales en enero durante las vacaciones,
+ // trasladarlos al primer día con menor carga después del descanso.
+ for(const session of data.sessions){
+  if(session.preset||!isVacation(session.date))continue;
+  const end=(data.courses.find(c=>c.id===session.courseId)?.exam||EXAM2_DATE);
+  let chosen='',minimum=Infinity;
+  for(let date='2027-01-27';date<end;date=plusDays(date,1)){
+   if(!allowedStudyDay(date))continue;
+   const load=data.sessions.filter(s=>s.date===date).reduce((total,s)=>total+(Number(s.minutes)||0),0);
+   if(load<minimum){minimum=load;chosen=date;}
+  }
+  if(chosen)session.date=chosen;
+ }
+ // Evitar que los repasos generados antes del cambio queden en vacaciones.
+ let i=0;
+ for(const review of data.reviews){
+  if(!isVacation(review.date))continue;
+  let adjusted=plusDays('2027-01-27',i%7);i++;
+  const end=data.courses.find(c=>c.id===review.courseId)?.exam||EXAM2_DATE;
+  if(adjusted<end)review.date=adjusted;
+  else review.date='2027-01-27';
+ }
+ data.holidayPlanVersion=2;
+ persist();
+}
+migrateCorrectedVacation();
 function course(id){return data.courses.find(x=>x.id===id)}
 function topic(cid,tid){return course(cid)?.topics?.find(x=>x.id===tid)}
 function courseLabel(id){return course(id)?.name||'Materia eliminada'}

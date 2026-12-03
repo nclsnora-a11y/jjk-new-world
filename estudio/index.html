@@ -7,6 +7,7 @@
   <title>Nico Hub · Estudio, gimnasio y alimentación</title>
   <link rel="stylesheet" href="styles.css?v=20261123-1">
   <link rel="stylesheet" href="lifestyle.css?v=20261123-3">
+  <link rel="stylesheet" href="cycle.css?v=20261203-1">
 </head>
 <body>
   <div class="app-shell">
@@ -34,205 +35,145 @@
         <div class="date-chip" id="today-chip"></div>
       </header>
       <div class="study-tools" id="study-tools">
-        <span class="study-tools-caption">Herramientas de estudio</span>
-        <nav class="study-nav" aria-label="Herramientas de estudio">
-
-        <button class="nav-btn active" data-view="hoy">◎ <span>Hoy</span></button>
-        <button class="nav-btn" data-view="calendario">▦ <span>Calendario</span></button>
-        <button class="nav-btn" data-view="unidades">◫ <span>Unidades</span></button>
-        <button class="nav-btn" data-view="repasos">↻ <span>Repasos</span></button>
-        <button class="nav-btn" data-view="practica">◇ <span>Práctica</span></button>
-        <button class="nav-btn" data-view="simulador">✦ <span>Bolillero</span></button>
+        <span class="study-tools-caption">Tu ciclo de estudio</span>
+        <nav class="study-nav" aria-label="Secciones de estudio">
+          <button class="nav-btn active" data-view="hoy">◎ <span>Hoy</span></button>
+          <button class="nav-btn" data-view="calendario">▦ <span>Calendario</span></button>
+          <button class="nav-btn" data-view="unidades">◫ <span>Materias</span></button>
+          <button class="nav-btn" data-view="repasos">↻ <span>Repasos</span></button>
+          <button class="nav-btn" data-view="simulador">✦ <span>Práctica oral</span></button>
         </nav>
       </div>
       <div id="study-workspace">
-
-      <section class="view active" id="view-hoy">
-        <div class="hero today-hero">
-          <div>
-            <p class="eyebrow">Plan dinámico</p>
-            <h2 id="today-headline">Hoy</h2>
-            <p id="today-summary">La página se adapta automáticamente al día.</p>
+        <section class="cycle-view active" id="view-hoy">
+          <div class="cycle-hero">
+            <div><p class="cycle-eyebrow">Nuevo ciclo de estudio</p><h2>Dos meses. Un plan claro.</h2>
+              <p>Organizá tus materias nuevas, repartí los temas en el calendario y practicá el oral. El contenido lo definís vos: nada de exámenes anteriores mezclados.</p></div>
+            <div class="cycle-hero-mark" aria-hidden="true">✦</div>
           </div>
-          <div class="hero-badge" id="hero-day">—</div>
-        </div>
+          <div class="cycle-period">
+            <div><strong id="cycle-period-name">Tu ciclo</strong><span id="cycle-days-remaining" style="display:block;margin-top:5px"></span></div>
+            <button type="button" class="cycle-outline" data-cycle-jump="unidades">Configurar materias</button>
+          </div>
+          <div id="cycle-summary" class="cycle-summary" aria-label="Resumen del ciclo"></div>
+          <div class="cycle-grid">
+            <article class="cycle-card">
+              <div class="cycle-card-header"><div><p class="cycle-eyebrow">Lo importante</p><h3>Qué vas a estudiar hoy</h3></div>
+                <button type="button" class="cycle-secondary" data-cycle-jump="calendario">Planificar</button></div>
+              <div id="cycle-today-list" class="cycle-today-list"></div>
+            </article>
+            <article class="cycle-card">
+              <p class="cycle-eyebrow">Método de estudio</p><h3>Cómo vamos a trabajar</h3>
+              <div class="cycle-method">
+                <div class="cycle-step"><b>1</b><strong>Comprender</strong><span>Leé el material y quedate con la estructura del tema.</span></div>
+                <div class="cycle-step"><b>2</b><strong>Explicar</strong><span>Cerrá el material y desarrollá el tema en voz alta.</span></div>
+                <div class="cycle-step"><b>3</b><strong>Corregir y repasar</strong><span>Detectá lo que faltó y repasá a 1, 3 y 7 días.</span></div>
+              </div>
+            </article>
+          </div>
+          <div class="cycle-grid">
+            <article class="cycle-card"><p class="cycle-eyebrow">Repasos</p><h3>Lo que necesita atención</h3>
+              <div id="cycle-next-reviews" class="cycle-note"></div>
+              <button type="button" class="cycle-secondary" data-cycle-jump="repasos">Ver repasos</button>
+            </article>
+            <article class="cycle-card"><p class="cycle-eyebrow">Calendario</p><h3>Sin sobrecargar los días</h3>
+              <p class="cycle-note">Asigná los bloques según la dificultad de cada tema y tu tiempo real. No se programan materias por defecto.</p>
+              <button type="button" class="cycle-secondary" data-cycle-jump="calendario">Abrir calendario</button>
+            </article>
+          </div>
+        </section>
 
-        <div class="countdown-grid">
-          <article class="count-card privado">
-            <div class="count-head"><span>Privado II</span><b>17 NOV</b></div>
-            <strong id="days-privado">—</strong><small>días para el oral</small>
-            <div class="mini-progress"><i id="bar-privado"></i></div>
-            <p id="pct-privado">0% de unidades en verde</p>
-          </article>
-          <article class="count-card penal">
-            <div class="count-head"><span>Penal I</span><b>25 NOV</b></div>
-            <strong id="days-penal">—</strong><small>días para el oral</small>
-            <div class="mini-progress"><i id="bar-penal"></i></div>
-            <p id="pct-penal">0% de unidades en verde</p>
-          </article>
-        </div>
+        <section class="cycle-view" id="view-calendario">
+          <div class="cycle-heading">
+            <div><h2>Calendario de estudio</h2><p>Programá bloques para cada día y marcalos como terminados. El calendario se adapta a las materias que cargues.</p></div>
+          </div>
+          <div class="cycle-grid">
+            <article class="cycle-card">
+              <div class="cycle-calendar-header">
+                <h3 id="cycle-calendar-month">Mes</h3>
+                <div class="cycle-calendar-actions">
+                  <button type="button" id="cycle-calendar-prev" aria-label="Mes anterior">←</button>
+                  <button type="button" id="cycle-calendar-today">Hoy</button>
+                  <button type="button" id="cycle-calendar-next" aria-label="Mes siguiente">→</button>
+                </div>
+              </div>
+              <div class="cycle-calendar-weekdays" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+              <div class="cycle-calendar-grid" id="cycle-calendar-grid" aria-label="Calendario de bloques"></div>
+              <p class="cycle-calendar-footer">Violeta: día con bloques pendientes · Verde: todos los bloques completados · Sin color: día libre.</p>
+            </article>
+            <article class="cycle-card">
+              <p class="cycle-eyebrow">Día seleccionado</p><h3 id="cycle-picked-date">Hoy</h3>
+              <div id="cycle-day-sessions" class="cycle-day-list" style="margin:15px 0 22px"></div>
+              <div style="border-top:1px solid #2c3b52;padding-top:17px">
+                <h4>Agregar un bloque</h4>
+                <form id="cycle-plan-form" class="cycle-form">
+                  <label>Fecha<input type="date" id="cycle-plan-date" required></label>
+                  <label>Materia<select id="cycle-plan-subject" required><option value="">Elegir materia</option></select></label>
+                  <label>Tema<select id="cycle-plan-topic" required><option value="">Elegir tema</option></select></label>
+                  <div class="cycle-form-fields">
+                    <label>Actividad<select id="cycle-plan-type"><option>Estudio</option><option>Repaso</option><option>Práctica oral</option></select></label>
+                    <label>Minutos<input id="cycle-plan-minutes" type="number" min="5" max="240" value="40" required></label>
+                  </div>
+                  <button class="cycle-primary" type="submit">+ Agregar bloque</button>
+                </form>
+              </div>
+            </article>
+          </div>
+        </section>
 
-        <div class="today-layout">
-          <div>
-            <div class="section-head">
-              <div><p class="eyebrow">Qué estudio hoy</p><h3>Meta simple del día</h3></div>
+        <section class="cycle-view" id="view-unidades">
+          <div class="cycle-heading">
+            <div><h2>Materias y contenidos</h2><p>Acá vamos a cargar las materias de los próximos dos meses. Agregá sus unidades o temas exactamente como aparecen en tu programa.</p></div>
+          </div>
+          <div class="cycle-grid">
+            <article class="cycle-card">
+              <p class="cycle-eyebrow">Paso 1</p><h3>Nueva materia</h3>
+              <form id="cycle-course-form" class="cycle-form">
+                <label>Nombre de la materia<input type="text" id="cycle-course-name" maxlength="100" placeholder="Ej.: Derecho Constitucional" required></label>
+                <label>Fecha del examen (si la conocés)<input type="date" id="cycle-course-exam"></label>
+                <button type="submit" class="cycle-primary">+ Agregar materia</button>
+              </form>
+            </article>
+            <article class="cycle-card">
+              <p class="cycle-eyebrow">Paso 2</p><h3>Período de estudio</h3>
+              <form id="cycle-period-form" class="cycle-form">
+                <div class="cycle-form-fields">
+                  <label>Desde<input type="date" id="cycle-period-start" required></label>
+                  <label>Hasta<input type="date" id="cycle-period-end" required></label>
+                </div>
+                <button type="submit" class="cycle-secondary">Guardar período</button>
+                <span id="cycle-period-note" class="cycle-success"></span>
+              </form>
+              <p class="cycle-note" style="margin:13px 0 0">El período empieza con el mes actual y el siguiente. Podés ajustar las fechas según tus exámenes.</p>
+            </article>
+          </div>
+          <div id="cycle-courses"></div>
+        </section>
+
+        <section class="cycle-view" id="view-repasos">
+          <div class="cycle-heading">
+            <div><h2>Repasos espaciados</h2><p>Cuando marques «Estudié hoy», se crean repasos al día siguiente, a los 3 días y a los 7 días. Así evitamos releer todo desde cero.</p></div>
+            <span id="cycle-review-summary" class="hub-pill"></span>
+          </div>
+          <div class="cycle-card"><div id="cycle-review-list" class="cycle-reviews"></div></div>
+        </section>
+
+        <section class="cycle-view" id="view-simulador">
+          <div class="cycle-heading">
+            <div><h2>Práctica oral</h2><p>Sacá un tema al azar de tus materias y explicalo sin mirar. El bolillero no inventa preguntas ni contenidos que todavía no cargaste.</p></div>
+            <span id="cycle-oral-count" class="hub-pill"></span>
+          </div>
+          <div id="cycle-oral-card" class="cycle-oral-display"></div>
+          <div class="cycle-card" style="margin-top:18px">
+            <h3>Respaldo del ciclo</h3>
+            <p class="cycle-note">Exportá o importá el progreso de este período. El ciclo anterior de Privado II y Penal I permanece archivado en el almacenamiento de tu navegador y no aparece en el plan nuevo.</p>
+            <div class="cycle-backup-controls">
+              <button type="button" class="cycle-secondary" id="cycle-export">Exportar plan</button>
+              <label class="cycle-secondary">Importar plan<input type="file" accept=".json" id="cycle-import"></label>
+              <button type="button" class="cycle-subtle-danger" id="cycle-reset">Reiniciar ciclo</button>
             </div>
-            <div class="daily-load-banner"><strong id="daily-load-title">3 bloques × 40 min</strong><span id="daily-load-note">Carga base de esta semana. No se aumenta hasta medir cómo te rinde.</span></div>
-            <div id="today-targets" class="target-list"></div>
-
-            <div class="section-head compact">
-              <div><p class="eyebrow">Método</p><h3>Cómo estudiar hoy</h3></div>
-            </div>
-            <div id="method-card" class="method-card"></div>
-
-            <div class="section-head compact">
-              <div><p class="eyebrow">Tus 3 bloques</p><h3>Sentate y hacé esto</h3></div>
-            </div>
-            <div id="today-blocks" class="study-blocks"></div>
           </div>
-
-          <aside class="timer-card">
-            <p class="eyebrow">Cronómetro</p>
-            <div class="timer-mode" id="timer-mode">Estudio</div>
-            <div class="timer-display" id="timer-display">40:00</div>
-            <div class="timer-progress"><i id="timer-progress"></i></div>
-            <div class="timer-controls">
-              <button class="primary-btn" id="timer-start">Iniciar</button>
-              <button class="ghost-btn" id="timer-reset">Reiniciar</button>
-            </div>
-            <div class="timer-presets">
-              <button data-minutes="40" data-mode="Estudio">40 min estudio</button>
-              <button data-minutes="10" data-mode="Descanso">10 min descanso</button>
-              <button data-minutes="5" data-mode="Explicación oral">5 min oral</button>
-            </div>
-            <div class="timer-tip">
-              <strong>Tu regla:</strong>
-              <p>No cierres un tema porque “lo leíste”. Cerralo cuando puedas explicarlo sin mirar.</p>
-            </div>
-          </aside>
-        </div>
-
-        <div class="section-head compact">
-          <div><p class="eyebrow">Control</p><h3>Repasos que vencen</h3></div>
-        </div>
-        <div id="due-reviews" class="review-strip"></div>
-      </section>
-
-      <section class="view" id="view-calendario">
-        <div class="calendar-toolbar">
-          <button class="ghost-btn" id="prev-month">←</button>
-          <div><p class="eyebrow">Vista mensual</p><h2 id="calendar-month">Octubre 2026</h2></div>
-          <button class="ghost-btn" id="next-month">→</button>
-        </div>
-
-        <div class="calendar-legend">
-          <span><i class="legend-pill privado"></i>Privado</span>
-          <span><i class="legend-pill penal"></i>Penal</span>
-          <span><i class="legend-pill repaso"></i>Repaso / simulacro</span>
-          <span>✓ = bloque del día cumplido</span>
-        </div>
-
-        <div class="month-calendar">
-          <div class="weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
-          <div id="calendar-grid" class="calendar-grid"></div>
-        </div>
-
-        <div class="calendar-detail" id="calendar-detail">
-          <div class="empty">Tocá un día del calendario para ver su plan.</div>
-        </div>
-      </section>
-
-      <section class="view" id="view-unidades">
-        <div class="toolbar">
-          <div class="segmented">
-            <button class="segment active" data-subject="privado">Privado II</button>
-            <button class="segment" data-subject="penal">Penal I</button>
-          </div>
-          <div class="segmented">
-            <button class="segment active" data-sort="programa">Programa</button>
-            <button class="segment" data-sort="carga">Por carga</button>
-          </div>
-        </div>
-        <div class="legend">
-          <span><i class="status-dot sin"></i>Sin empezar</span>
-          <span><i class="status-dot amarillo"></i>En proceso</span>
-          <span><i class="status-dot verde"></i>Dominada</span>
-          <span><i class="status-dot rojo"></i>Reforzar</span>
-        </div>
-        <div id="unit-grid" class="unit-grid"></div>
-      </section>
-
-      <section class="view" id="view-repasos">
-        <div class="hero slim">
-          <div>
-            <p class="eyebrow">Recuperación activa</p>
-            <h2>Repasar antes de olvidar.</h2>
-            <p>Cuando marcás “Estudié hoy” se crean repasos a 24 horas, 72 horas y 7 días.</p>
-          </div>
-        </div>
-        <div id="review-list" class="review-list"></div>
-      </section>
-
-      <section class="view" id="view-practica">
-        <div class="hero slim practice-hero">
-          <div>
-            <p class="eyebrow">Recuperación activa</p>
-            <h2>Práctica</h2>
-            <p>Respondé oralmente antes de mirar. La respuesta está construida a partir de tus resúmenes revisados y las correcciones 2026 agregadas al final de cada unidad.</p>
-          </div>
-        </div>
-
-        <div class="practice-toolbar">
-          <div class="segmented">
-            <button class="segment active" data-practice-mode="questions">Preguntas orales</button>
-            <button class="segment" data-practice-mode="flashcards">Flashcards</button>
-          </div>
-          <div class="segmented">
-            <button class="segment active" data-practice-filter="today">Sólo hoy</button>
-            <button class="segment" data-practice-filter="studied">Visto</button>
-            <button class="segment" data-practice-filter="privado">Privado</button>
-            <button class="segment" data-practice-filter="penal">Penal</button>
-            <button class="segment" data-practice-filter="all">Todo</button>
-          </div>
-        </div>
-
-        <div class="practice-stats">
-          <span id="practice-pool-count">— tarjetas disponibles</span>
-          <span id="practice-progress-count">0 practicadas</span>
-        </div>
-
-        <div class="practice-card" id="practice-card">
-          <div class="empty">Cargando práctica…</div>
-        </div>
-
-        <div class="practice-actions">
-          <button class="primary-btn" id="practice-reveal">Ver respuesta</button>
-          <button class="ghost-btn" id="practice-next">Otra</button>
-        </div>
-      </section>
-
-      <section class="view" id="view-simulador">
-        <div class="simulator">
-          <p class="eyebrow">Entrenamiento oral</p>
-          <h2>Bolillero</h2>
-          <p>Sacá una unidad al azar y explicala sin mirar. Recién después abrí el material para corregirte.</p>
-          <div class="sim-actions">
-            <button class="primary-btn" id="spin-privado">Sacar Privado</button>
-            <button class="primary-btn penal-btn" id="spin-penal">Sacar Penal</button>
-          </div>
-          <div class="ball-result" id="ball-result"><span>?</span><p>Todavía no sacaste ninguna unidad.</p></div>
-        </div>
-
-        <div class="backup-card">
-          <div><p class="eyebrow">Progreso</p><h3>Guardar o mover tus datos</h3><p>Podés exportar un archivo JSON con tus estados, tareas y repasos.</p></div>
-          <div class="backup-actions">
-            <button class="ghost-btn" id="export-data">Exportar progreso</button>
-            <label class="ghost-btn file-label">Importar progreso<input type="file" id="import-data" accept=".json"></label>
-            <button class="danger-btn" id="reset-data">Reiniciar</button>
-          </div>
-        </div>
-      </section>
-
+        </section>
       </div><!-- Fin de las herramientas de estudio existentes -->
       <section class="hub-area" id="area-gimnasio" hidden aria-labelledby="gym-title">
         <div class="hub-hero">
@@ -406,8 +347,7 @@
       </section>
     </main>
   </div>
-  <script src="practice-data.js?v=20261123-1"></script>
-  <script src="app.js?v=20261123-1"></script>
+  <script src="cycle.js?v=20261203-1"></script>
   <script src="lifestyle.js?v=20261123-3"></script>
 </body>
 </html>

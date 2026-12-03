@@ -2,6 +2,12 @@
 'use strict';
 // Nuevo ciclo independiente del archivo de estudio de noviembre.
 const KEY='nico-hub-study-cycle-v1';
+const PENAL=window.NICO_PENAL_PROGRAM_2026;
+const EXAM_DATE='2027-02-16';
+const BREAK_START='2026-12-15',BREAK_END='2026-12-25';
+function isVacation(date){return date>=BREAK_START&&date<=BREAK_END}
+function isExam(date){return date===EXAM_DATE}
+function allowedStudyDay(date){return within(date)&&!isVacation(date)&&!isExam(date)}
 const LEVELS=['pendiente','en curso','dominada','reforzar'];
 const TYPES=['Estudio','Repaso','Práctica oral'];
 const el=id=>document.getElementById(id);
@@ -14,10 +20,7 @@ const today=()=>iso(new Date());
 const pretty=s=>new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',year:'numeric'}).format(fromISO(s));
 const monthName=d=>new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'}).format(d);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const initCycle=()=>{
- const now=new Date();
- return {start:iso(new Date(now.getFullYear(),now.getMonth(),1)),end:iso(new Date(now.getFullYear(),now.getMonth()+2,0)),courses:[],sessions:[],reviews:[]};
-};
+const initCycle=()=>({start:'2026-12-03',end:EXAM_DATE,courses:[],sessions:[],reviews:[],penalPresetApplied:false});
 function read(){
  try{
   const s=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -29,6 +32,55 @@ let data=read(),active='hoy',selectedDate=today(),calendarCursor=new Date(fromIS
 function persist(){
  try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){alert('No pude guardar los cambios en este navegador.');return false}
 }
+function presetSession(date,courseId,topicId,type,minutes){
+ if(!data.sessions.some(s=>s.date===date&&s.courseId===courseId&&s.topicId===topicId&&s.type===type)){
+  data.sessions.push({id:uid(),created:data.sessions.length,date,courseId,topicId,type,minutes,done:false,preset:true});
+ }
+}
+function dateRange(start,end){
+ const result=[];
+ for(let day=start;day<=end;day=plusDays(day,1)){if(allowedStudyDay(day))result.push(day)}
+ return result;
+}
+function applyInitialProgram(){
+ if(data.penalPresetApplied||!PENAL?.topics?.length)return;
+ data.start='2026-12-03';data.end=EXAM_DATE;
+ let c=data.courses.find(x=>x.id===PENAL.courseId||/^(derecho\s+)?penal\s*(?:i|1)\b/i.test(x.name)||/^derecho\s+penal\s*(?:i|1)/i.test(x.name));
+ if(!c){
+  c={id:PENAL.courseId,name:PENAL.name,exam:EXAM_DATE,source:PENAL.source,topics:[]};
+  data.courses.push(c);
+ }
+ c.exam=EXAM_DATE;
+ c.source=PENAL.source;
+ if(!Array.isArray(c.topics))c.topics=[];
+ for(const [i,u] of PENAL.topics.entries()){
+  const id='penal-u'+(i+1);
+  if(c.topics.some(t=>t.id===id||t.title.toLocaleLowerCase('es').startsWith('unidad '+u.roman.toLocaleLowerCase('es')+':')))continue;
+  c.topics.push({id,title:'Unidad '+u.roman+': '+u.title,details:u.details,pages:u.pages,weight:u.weight,status:'pendiente',lastStudied:null});
+ }
+ // Una primera vuelta de 22 unidades entre el 3/12 y el 25/1.
+ // Se reserva un día intermedio para una segunda materia futura.
+ const firstPass=dateRange('2026-12-03','2027-01-25').filter((_,i)=>i%2===0);
+ for(const [i,u] of PENAL.topics.entries()){
+  const t=c.topics.find(x=>x.id==='penal-u'+(i+1));if(!t||!firstPass[i])continue;
+  presetSession(firstPass[i],c.id,t.id,'Estudio',u.weight===3?80:u.weight===2?60:40);
+ }
+ // Repaso final: dos unidades en días alternados; deja días disponibles
+ // para la otra materia del usuario y sus propios repasos.
+ const reviewDates=dateRange('2027-01-26','2027-02-15').filter((_,i)=>i%2===0);
+ for(const [i,u] of PENAL.topics.entries()){
+  const t=c.topics.find(x=>x.id==='penal-u'+(i+1));
+  const date=reviewDates[Math.floor(i/2)];
+  if(t&&date)presetSession(date,c.id,t.id,'Repaso',u.weight===3?35:25);
+ }
+ for(const [date,index] of [['2027-02-08',8],['2027-02-12',11],['2027-02-14',16]]){
+  const t=c.topics.find(x=>x.id==='penal-u'+(index+1));
+  if(t)presetSession(date,c.id,t.id,'Práctica oral',40);
+ }
+ data.penalPresetApplied=true;
+ persist();
+}
+applyInitialProgram();
 function course(id){return data.courses.find(x=>x.id===id)}
 function topic(cid,tid){return course(cid)?.topics?.find(x=>x.id===tid)}
 function courseLabel(id){return course(id)?.name||'Materia eliminada'}
@@ -49,13 +101,14 @@ function renderHome(){
  const p=progress();
  const reviewsDue=data.reviews.filter(r=>!r.done&&r.date<=today()).length;
  const remaining=Math.max(0,Math.ceil((fromISO(data.end)-fromISO(today()))/86400000));
+ const available=dateRange(today()>data.start?today():data.start,data.end).length;
  const sessions=sortSessions(data.sessions.filter(s=>s.date===today()));
  el('cycle-summary').innerHTML=[
   ['Materias',data.courses.length],['Temas dominados',p.mastered+' / '+p.total],['Bloques cumplidos',done+' / '+data.sessions.length],['Repasos pendientes',reviewsDue]
  ].map(x=>'<article class="cycle-metric"><span>'+x[0]+'</span><strong>'+x[1]+'</strong></article>').join('');
- el('cycle-period-name').textContent='Plan: '+pretty(data.start)+' — '+pretty(data.end);
- el('cycle-days-remaining').textContent=remaining+' días hasta el cierre del ciclo';
- el('cycle-today-list').innerHTML=sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">Todavía no programaste bloques para hoy. Agregá una materia y sus temas, después armá el calendario.</div>';
+ el('cycle-period-name').textContent='Penal I · examen 16 de febrero de 2027';
+ el('cycle-days-remaining').textContent=remaining+' días hasta el examen · '+available+' días hábiles para estudiar desde hoy';
+ el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso programado del 15 al 25 de diciembre. Hoy no hay bloques de estudio.</div>':sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. El calendario mantiene días libres para incorporar la segunda materia.</div>';
  el('cycle-next-reviews').innerHTML=reviewsDue?'<strong>'+reviewsDue+' repaso'+(reviewsDue>1?'s':'')+' por hacer</strong><p>Podés resolverlos desde la pestaña Repasos.</p>':'<strong>Sin repasos atrasados</strong><p>Cuando estudies un tema, se programarán repasos a 1, 3 y 7 días.</p>';
 }
 function renderCalendar(){
@@ -68,10 +121,11 @@ function renderCalendar(){
  for(let day=1;day<=count;day++){
   const date=iso(new Date(y,m,day)),list=data.sessions.filter(s=>s.date===date);
   const done=list.filter(s=>s.done).length;
-  const valid=within(date);
+  const valid=allowedStudyDay(date),vacation=isVacation(date),exam=isExam(date);
   const selected=date===selectedDate;
-  const classes='cycle-day'+(!valid?' outside':'')+(list.length?' has-blocks':'')+(list.length&&done===list.length?' complete':'')+(selected?' selected':'')+(date===today()?' is-today':'');
-  cells.push('<button type="button" data-cycle-day="'+date+'" class="'+classes+'" '+(!valid?'disabled':'')+' aria-label="'+pretty(date)+(list.length?', '+done+' de '+list.length+' bloques terminados':'')+'"><strong>'+day+'</strong><span>'+(list.length?done+'/'+list.length+' bloques':'')+'</span></button>');
+  const classes='cycle-day'+(!within(date)?' outside':'')+(vacation?' vacation':'')+(exam?' exam':'')+(list.length?' has-blocks':'')+(list.length&&done===list.length?' complete':'')+(selected?' selected':'')+(date===today()?' is-today':'');
+  const status=vacation?'Vacaciones':exam?'EXAMEN':list.length?done+'/'+list.length+' bloques':'';
+  cells.push('<button type="button" data-cycle-day="'+date+'" class="'+classes+'" '+(!valid?'disabled':'')+' aria-label="'+pretty(date)+(vacation?', vacaciones':exam?', examen Penal I':list.length?', '+done+' de '+list.length+' bloques terminados':'')+'"><strong>'+day+'</strong><span>'+status+'</span></button>');
  }
  el('cycle-calendar-grid').innerHTML=cells.join('');
  const daySessions=sortSessions(data.sessions.filter(s=>s.date===selectedDate));
@@ -179,7 +233,7 @@ el('cycle-period-form').addEventListener('submit',e=>{
 el('cycle-plan-form').addEventListener('submit',e=>{
  e.preventDefault();
  const date=el('cycle-plan-date').value,cid=el('cycle-plan-subject').value,tid=el('cycle-plan-topic').value;
- if(!within(date)){alert('La fecha debe estar dentro del ciclo.');return}
+ if(!allowedStudyDay(date)){alert('Este día está fuera del plan, pertenece a las vacaciones o es la fecha del examen. Elegí otro día.');return}
  if(!topic(cid,tid)){alert('Elegí una materia y un tema.');return}
  const minutes=Math.max(5,Math.min(240,Number(el('cycle-plan-minutes').value)||40));
  data.sessions.push({id:uid(),created:Date.now(),date,courseId:cid,topicId:tid,type:el('cycle-plan-type').value,minutes,done:false});
@@ -218,7 +272,7 @@ document.addEventListener('click',e=>{
  if(btn.dataset.cycleDay){selectedDate=btn.dataset.cycleDay;renderCalendar();return}
  if(btn.id==='cycle-calendar-prev'){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar();return}
  if(btn.id==='cycle-calendar-next'){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar();return}
- if(btn.id==='cycle-calendar-today'){calendarCursor=monthAnchor(today());selectedDate=within(today())?today():data.start;renderCalendar();return}
+ if(btn.id==='cycle-calendar-today'){calendarCursor=monthAnchor(today());selectedDate=allowedStudyDay(today())?today():data.start;renderCalendar();return}
  if(btn.dataset.sessionRemove){data.sessions=data.sessions.filter(s=>s.id!==btn.dataset.sessionRemove);persist();renderAll();return}
  if(btn.dataset.topicStudied){const [cid,tid]=btn.dataset.topicStudied.split('/');studiedTopic(cid,tid);return}
  if(btn.dataset.topicRemove){const [cid,tid]=btn.dataset.topicRemove.split('/');removeTopic(cid,tid);return}
@@ -229,7 +283,7 @@ document.addEventListener('click',e=>{
  if(btn.id==='cycle-export'){showBackup();return}
  if(btn.id==='cycle-reset'){
   if(!confirm('¿Reiniciar el ciclo actual? Las materias, bloques y repasos nuevos se borrarán. Los datos de noviembre, Gimnasio y Alimentación quedan intactos.'))return;
-  data=initCycle();persist();oral=null;selectedDate=today();calendarCursor=monthAnchor(today());el('cycle-period-start').value=data.start;el('cycle-period-end').value=data.end;renderAll();
+  data=initCycle();data.penalPresetApplied=true;persist();oral=null;selectedDate=today();calendarCursor=monthAnchor(today());el('cycle-period-start').value=data.start;el('cycle-period-end').value=data.end;renderAll();
  }
 });
 el('cycle-import').addEventListener('change',e=>{

@@ -36,11 +36,16 @@ function ring(){
  }catch(e){}
 }
 function finishExpired(){
- let any=false;
+ let any=false,visibleEnded=false;
+ const visible=(agenda.dataset.timerScope||'daily')+'|';
  for(const [key,s] of Object.entries(timers)){
-  if(s.running&&remaining(s)===0){s.running=false;s.remaining=0;s.startedAt=null;any=true}
+  if(s.running&&remaining(s)===0){
+   s.running=false;s.remaining=0;s.startedAt=null;any=true;
+   if(key.startsWith(visible))visibleEnded=true;
+  }
  }
- if(any){saveTimers();ring()}
+ if(any)saveTimers();
+ if(visibleEnded)ring();
 }
 function ensureControls(){
  for(const step of agenda.querySelectorAll('[data-daily-timer-block]')){
@@ -50,6 +55,7 @@ function ensureControls(){
   controls.innerHTML='<span class="daily-timer-clock" data-timer-clock aria-live="off">00:00</span>'+
    '<button type="button" class="daily-timer-start" data-timer-action="toggle">Iniciar</button>'+
    '<button type="button" class="daily-timer-reset" data-timer-action="reset">Reiniciar</button>'+
+   '<button type="button" class="daily-timer-music" data-timer-action="music">♫ Música</button>'+
    '<small class="daily-timer-message" data-timer-message></small>';
   body.appendChild(controls);
  }
@@ -79,6 +85,10 @@ function pauseOtherTimers(except){
 }
 agenda.addEventListener('click',event=>{
  const button=event.target.closest('button[data-timer-action]');if(!button)return;
+ if(button.dataset.timerAction==='music'){
+  document.getElementById('cycle-spotify-frame')?.scrollIntoView({behavior:'smooth',block:'center'});
+  return;
+ }
  const step=button.closest('[data-daily-timer-block]');if(!step)return;
  const key=timerKey(step),s=getTimer(step);
  if(button.dataset.timerAction==='reset'){

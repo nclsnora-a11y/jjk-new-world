@@ -300,22 +300,53 @@ function materialState(s){
   const n=Number(String(s.topicId).replace('penal-u',''));
   return RECEIVED_PENAL_I.has(n)?'Apunte recibido en esta conversación':'Falta el apunte de esta unidad; solo está el programa';
  }
- if(s.courseId===PENAL2?.courseId)return 'Solo programa: los apuntes de Penal II están pendientes';
+ if(s.courseId===PENAL2?.courseId)return 'Resumen original de las 16 unidades disponible en Drive → Estudio → penal 2 → resumenes (pendiente de revisión individual)';
  return 'Revisá la bibliografía y el apunte de esta materia';
 }
 function unitShort(s){return s?courseLabel(s.courseId)+' · '+topicLabel(s.courseId,s.topicId):'Sin tema asignado'}
+function todayFocus(){
+ const choice=data.dailyFocus?.[today()];
+ return choice&&topic(choice.courseId,choice.topicId)?choice:null;
+}
+function todayFocusKey(){const f=todayFocus();return f?f.courseId+':'+f.topicId:null}
+function currentDailyChecks(){
+ const scope=todayFocusKey();
+ return scope?(data.dailyFocusChecks?.[today()]?.[scope]||{}):(data.dailyChecks?.[today()]||{});
+}
 function dailyCandidates(){
- const day=today();
- const plans=sortSessions(data.sessions.filter(s=>s.date===day));
+ const day=today(),focus=todayFocus();
+ const realPlans=sortSessions(data.sessions.filter(s=>s.date===day));
+ const synthetic=focus?{id:'today-custom-focus',date:day,created:-1,courseId:focus.courseId,topicId:focus.topicId,type:'Estudio',minutes:55,focus:'Unidad elegida para hoy',temporary:true}:null;
+ const plans=synthetic?[synthetic,...realPlans.filter(s=>s.type!=='Estudio')]:realPlans;
  const reviewDue=data.reviews.filter(r=>!r.done&&r.date<=day).sort((a,b)=>a.date.localeCompare(b.date));
  const studied=data.sessions.filter(s=>s.done&&s.date<day&&s.type==='Estudio').sort((a,b)=>b.date.localeCompare(a.date));
  const recent=studied[0]||null;
- return {plans,newOnes:plans.filter(s=>s.type==='Estudio'),reviews:plans.filter(s=>s.type==='Repaso'),practice:plans.filter(s=>s.type==='Caso práctico'||s.type==='Práctica oral'),reviewDue,recent};
+ return {plans,realPlans,manualFocus:synthetic,newOnes:plans.filter(s=>s.type==='Estudio'),reviews:plans.filter(s=>s.type==='Repaso'),practice:plans.filter(s=>s.type==='Caso práctico'||s.type==='Práctica oral'),reviewDue,recent};
+}
+function fillTodayUnitOptions(preferred){
+ const courseId=el('cycle-today-course').value,c=course(courseId),input=el('cycle-today-topic');
+ const previous=preferred||input.value;
+ input.innerHTML=(c?.topics||[]).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>').join('');
+ input.value=c?.topics.some(t=>t.id===previous)?previous:(c?.topics[0]?.id||'');
+}
+function renderTodayFocusPicker(){
+ const input=el('cycle-today-course'),focus=todayFocus(),old=input.value;
+ const choices=data.courses.filter(c=>c.topics?.length&&(c.exam>today()||!c.exam));
+ input.innerHTML=choices.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ const planned=data.sessions.find(s=>s.date===today()&&s.type==='Estudio'&&choices.some(c=>c.id===s.courseId));
+ const preferred=focus?.courseId||((old&&choices.some(c=>c.id===old))?old:(planned?.courseId||choices[0]?.id));
+ input.value=preferred||'';
+ fillTodayUnitOptions(focus?.topicId||planned?.topicId);
+ const stopped=!allowedStudyDay(today());
+ input.disabled=stopped;el('cycle-today-topic').disabled=stopped;
+ el('cycle-today-apply').disabled=stopped||!input.value;
+ el('cycle-today-restore').disabled=stopped||!focus;
+ el('cycle-today-choice-status').textContent=stopped?'Las vacaciones y los días de examen están reservados.':focus?'Unidad elegida: '+courseLabel(focus.courseId)+' · '+topicLabel(focus.courseId,focus.topicId)+'. El resto del calendario no cambió.':'Se usa la unidad programada en el calendario. Podés elegir otra, incluso una más avanzada.';
 }
 function makeDailyAgenda(mode,phase,c){
  const first=c.newOnes[0]||null,second=c.newOnes[1]||c.newOnes[0]||null;
  const selectedReview=c.reviews[0]||c.recent||first||c.plans[0]||null;
- const practice=c.practice[0]||c.plans.find(s=>s.courseId===PENAL2?.courseId)||first||c.plans[0]||c.recent||null;
+ const practice=c.manualFocus||c.practice[0]||c.plans.find(s=>s.courseId===PENAL2?.courseId)||first||c.plans[0]||c.recent||null;
  const topicA=first||c.plans[0]||c.recent;
  const topicB=second||c.plans[1]||topicA;
  const due=c.reviewDue.slice(0,3).map(r=>topicLabel(r.courseId,r.topicId)).join(' · ');
@@ -364,6 +395,7 @@ function makeDailyAgenda(mode,phase,c){
 }
 function renderDaily(){
  const day=today(),start=dailyStart(),mode=dailyMode();
+ renderTodayFocusPicker();
  const modeFull=el('cycle-daily-full'),modeLight=el('cycle-daily-light');
  for(const [button,name] of [[modeFull,'full'],[modeLight,'light']]){
   const selected=mode===name;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',selected?'true':'false');
@@ -378,7 +410,7 @@ function renderDaily(){
  const allWork=stage.filter(x=>x.kind!=='pause');
  const net=allWork.reduce((sum,x)=>sum+x.min,0);
  const span=stage.reduce((sum,x)=>sum+x.min,0);
- const status=data.dailyChecks?.[day]||{};
+ const status=currentDailyChecks();
  const completed=allWork.filter(x=>status[x.key]).length;
  const percent=allWork.length?Math.round(completed*100/allWork.length):0;
  el('cycle-daily-net').textContent=formatDuration(net);
@@ -399,14 +431,15 @@ function renderDaily(){
  for(const b of stage){
   const time=timeAt(start,elapsed)+' – '+timeAt(start,elapsed+b.min);elapsed+=b.min;
   const isPause=b.kind==='pause',checked=!isPause&&Boolean(status[b.key]);
-  agenda.push('<div class="daily-step '+(isPause?'daily-step-break':'daily-step-work daily-step-'+b.kind)+(checked?' is-checked':'')+'">'+
+  agenda.push('<div data-daily-timer-block="'+esc(b.key)+'" data-daily-timer-seconds="'+(b.min*60)+'" class="daily-step '+(isPause?'daily-step-break':'daily-step-work daily-step-'+b.kind)+(checked?' is-checked':'')+'">'+
    (isPause?'<span class="daily-step-break-icon" aria-hidden="true">☕</span>':'<label class="daily-step-check"><input type="checkbox" data-daily-check="'+esc(b.key)+'"'+(checked?' checked':'')+' aria-label="Completar '+esc(b.title)+'"><span aria-hidden="true"></span></label>')+
    '<div class="daily-step-body"><div class="daily-step-top"><span class="daily-step-time">'+time+'</span><span class="daily-step-duration">'+b.min+' min</span></div>'+
    '<strong>'+esc(b.title)+'</strong><p>'+esc(b.desc)+'</p>'+(b.detail?'<small>'+esc(b.detail)+'</small>':'')+'</div></div>');
  }
+ el('cycle-daily-agenda').dataset.timerScope=day+'|'+mode+'|'+(todayFocusKey()||'plan');
  el('cycle-daily-agenda').innerHTML=agenda.length?agenda.join(''):'<div class="cycle-empty">No hay bloques de estudio para completar hoy.</div>';
  const unique=[...new Map(c.plans.map(x=>[x.courseId+':'+x.topicId,x])).values()];
- el('cycle-daily-materials').innerHTML=unique.length?unique.map(s=>'<div class="daily-material-item"><strong>'+esc(unitShort(s))+'</strong><span>'+esc(materialState(s))+'</span></div>').join(''):'<p class="cycle-note">Los apuntes I–VII y XX–XXII de Penal I ya se recibieron en el chat; no están publicados en esta web. Los demás materiales se incorporarán cuando los compartas.</p>';
+ el('cycle-daily-materials').innerHTML=unique.length?unique.map(s=>'<div class="daily-material-item"><strong>'+esc(unitShort(s))+'</strong><span>'+esc(materialState(s))+'</span></div>').join(''):'<p class="cycle-note">Los apuntes originales están organizados en Drive: Penal I y Penal II → resumenes. Seleccioná una unidad para ver cuál consultar.</p>';
  el('cycle-daily-review-list').innerHTML=c.reviewDue.length?c.reviewDue.slice(0,4).map(r=>'<div class="daily-review-item"><span>'+esc(topicLabel(r.courseId,r.topicId))+'</span><button type="button" data-review-done="'+esc(r.id)+'" class="daily-review-btn">Repasado ✓</button></div>').join(''):'<p class="cycle-note">Los repasos aparecerán acá después de registrar las unidades estudiadas.</p>';
  const labels=c.plans.map(s=>s.courseId===PENAL?.courseId?'Penal I':s.courseId===PENAL2?.courseId?'Penal II':courseLabel(s.courseId));
  const courses=[...new Set(labels)];
@@ -428,7 +461,10 @@ function renderHome(){
  el('cycle-period-name').textContent='Penal I: 16 feb. 2027 · Penal II: 3 mar. 2027';
  el('cycle-days-remaining').textContent=(daysToPenalI?'Penal I en '+daysToPenalI+' días · ':'Penal I: fecha alcanzada · ')+
    'Penal II en '+daysToPenalII+' días · '+available+' días disponibles para estudiar';
- el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso del 16 al 26 de enero. Hoy no hay bloques de estudio.</div>':isExam(today())?'<div class="cycle-break-notice">Hoy es día de examen. No se programaron bloques.</div>':sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. Podés usar el día para recuperar temas o descansar.</div>';
+ const manual=todayFocus();
+ el('cycle-today-list').innerHTML=isVacation(today())?'<div class="cycle-break-notice">Vacaciones · descanso del 16 al 26 de enero. Hoy no hay bloques de estudio.</div>':isExam(today())?'<div class="cycle-break-notice">Hoy es día de examen. No se programaron bloques.</div>':manual?
+ '<div class="daily-focus-active"><strong>Unidad prioritaria elegida</strong><span>'+esc(courseLabel(manual.courseId)+' · '+topicLabel(manual.courseId,manual.topicId))+'</span><button type="button" class="cycle-primary" data-today-studied="1">Registrar unidad estudiada</button><small>El calendario original sigue guardado. Si completás esta unidad, se generan repasos.</small></div>'+
+ (sessions.length?'<details class="daily-original-plan"><summary>Ver tareas originales de hoy ('+sessions.length+')</summary>'+sessions.map(sessionItem).join('')+'</details>':''):sessions.length?sessions.map(sessionItem).join(''):'<div class="cycle-empty">No hay bloques programados para hoy. Podés usar el día para recuperar temas o descansar.</div>';
  el('cycle-next-reviews').innerHTML=reviewsDue?'<strong>'+reviewsDue+' repaso'+(reviewsDue>1?'s':'')+' por hacer</strong><p>Podés resolverlos desde la pestaña Repasos.</p>':'<strong>Sin repasos atrasados</strong><p>Cuando estudies un tema, se programarán repasos a 1, 3 y 7 días.</p>';
  renderDaily();
 }
@@ -586,6 +622,19 @@ el('cycle-plan-form').addEventListener('submit',e=>{
  selectedDate=date;calendarCursor=monthAnchor(date);
  persist();renderAll();
 });
+el('cycle-today-course').addEventListener('change',()=>fillTodayUnitOptions());
+el('cycle-today-apply').addEventListener('click',()=>{
+ const cid=el('cycle-today-course').value,tid=el('cycle-today-topic').value;
+ if(!allowedStudyDay(today())||!topic(cid,tid))return;
+ if(course(cid)?.exam&&today()>=course(cid).exam){alert('El examen de esta materia ya pasó.');return;}
+ if(!data.dailyFocus)data.dailyFocus={};
+ data.dailyFocus[today()]={courseId:cid,topicId:tid};
+ persist();renderAll();
+});
+el('cycle-today-restore').addEventListener('click',()=>{
+ if(data.dailyFocus)delete data.dailyFocus[today()];
+ persist();renderAll();
+});
 el('cycle-daily-notes').addEventListener('input',event=>{
  if(!data.dailyNotes)data.dailyNotes={};
  data.dailyNotes[today()]=String(event.target.value||'').slice(0,1800);
@@ -618,10 +667,17 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('input[data-daily-check]')){
-  if(!data.dailyChecks)data.dailyChecks={};
-  const date=today();
-  if(!data.dailyChecks[date])data.dailyChecks[date]={};
-  data.dailyChecks[date][t.dataset.dailyCheck]=t.checked;
+  const date=today(),focusKey=todayFocusKey();
+  if(focusKey){
+   if(!data.dailyFocusChecks)data.dailyFocusChecks={};
+   if(!data.dailyFocusChecks[date])data.dailyFocusChecks[date]={};
+   if(!data.dailyFocusChecks[date][focusKey])data.dailyFocusChecks[date][focusKey]={};
+   data.dailyFocusChecks[date][focusKey][t.dataset.dailyCheck]=t.checked;
+  }else{
+   if(!data.dailyChecks)data.dailyChecks={};
+   if(!data.dailyChecks[date])data.dailyChecks[date]={};
+   data.dailyChecks[date][t.dataset.dailyCheck]=t.checked;
+  }
   persist();renderDaily();return;
  }
  if(t.matches('input[data-session-toggle]')){
@@ -644,6 +700,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',e=>{
  const btn=e.target.closest('button');if(!btn)return;
  if(btn.classList.contains('nav-btn')&&btn.closest('.study-nav')){setView(btn.dataset.view);return}
+ if(btn.dataset.todayStudied){const focus=todayFocus();if(focus)studiedTopic(focus.courseId,focus.topicId);return}
  if(btn.dataset.cycleDay){selectedDate=btn.dataset.cycleDay;renderCalendar();return}
  if(btn.id==='cycle-calendar-prev'){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()-1,1);renderCalendar();return}
  if(btn.id==='cycle-calendar-next'){calendarCursor=new Date(calendarCursor.getFullYear(),calendarCursor.getMonth()+1,1);renderCalendar();return}

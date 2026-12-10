@@ -166,3 +166,29 @@
 
 .daily-timer-music{border:1px solid #355b53;border-radius:9px;background:#143b32;color:#b4e6d0;padding:8px 12px;font-size:12px;font-weight:850;cursor:pointer}
 .daily-timer-music:hover{background:#1e4a40}
+
+
+/* Programa oficial, tramo elegido y detalle auténtico en cada sesión */
+.daily-tranche-label{grid-column:1/-1}
+.daily-focus-fields .daily-tranche-label select{width:100%}
+.daily-program-map{margin:0 0 15px;padding:19px 21px;border:1px solid #3f5071;border-radius:17px;background:#121f35}
+.daily-program-map[hidden],.daily-program-full[hidden]{display:none}
+.daily-program-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.daily-program-header h3{color:#f0f3ff;font-size:18px;line-height:1.4;margin:5px 0 7px}
+.daily-program-header p:not(.cycle-eyebrow){color:#a9bcd5;font-size:12px;line-height:1.5;margin:0}
+.daily-program-count{flex-shrink:0;border:1px solid #5b6b9b;background:#202b50;padding:6px 10px;color:#d4dbff;border-radius:99px;font-size:11px;font-weight:850;white-space:nowrap}
+.daily-program-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:16px}
+.daily-program-point{min-width:0;border:1px solid #2b405c;background:#0e1a2e;border-radius:10px;padding:11px 12px;display:grid;gap:6px}
+.daily-program-point span{color:#9eb7d8;font-size:10px;line-height:1.4}
+.daily-program-point strong{color:#e3ebfc;font-size:12px;font-weight:700;line-height:1.55}
+.daily-program-full{margin-top:15px;border-top:1px solid #293d57;padding-top:11px}
+.daily-program-full summary{cursor:pointer;color:#b7ccf0;font-size:12px;font-weight:800}
+.daily-program-section{margin-top:14px;padding:12px 14px;border-radius:10px;border:1px solid #304563;background:#0c192b}
+.daily-program-section.active{border-color:#5c82b0}
+.daily-program-section>strong{font-size:12px;color:#ccd9ed}
+.daily-program-section ul{padding-left:18px;font-size:11px;line-height:1.6;color:#a8bcdb}
+.daily-program-section li{margin-top:6px}
+.daily-program-disclaimer{color:#9caec7;font-size:10px;line-height:1.55;margin:14px 0 0}
+.daily-step-program-points{padding-left:19px;margin:12px 0 0;border-left:2px solid #405f88;color:#aabfdd;font-size:12px;line-height:1.55;list-style:disc}
+.daily-step-program-points li{margin:6px 0}
+@media(max-width:760px){.daily-program-points{grid-template-columns:1fr}.daily-program-header{flex-wrap:wrap}.daily-program-map{padding:16px}}

@@ -391,7 +391,7 @@ function renderProgramMap(choice){
  el('cycle-daily-program-heading').textContent=topicLabel(choice.courseId,choice.topicId);
  el('cycle-daily-program-progress').textContent='Tramo '+(index+1)+' de '+tranches.length;
  el('cycle-daily-program-caption').textContent=courseLabel(choice.courseId)+' · puntos '+current.start+'–'+current.end+' del temario · '+current.items.length+' puntos para esta jornada.';
- el('cycle-daily-program-points').innerHTML=current.items.map(x=>'<div class="daily-program-point"><span>'+esc(x.section)+'</span><strong>'+esc(x.point)+'</strong></div>').join('');
+ el('cycle-daily-program-points').innerHTML=current.items.map(x=>'<div class="daily-program-point">'+(x.section!==x.point?'<span>'+esc(x.section)+'</span>':'')+'<strong>'+esc(x.point)+'</strong></div>').join('');
  el('cycle-daily-program-full').hidden=tranches.length===1;
  el('cycle-daily-program-all').innerHTML=tranches.map((part,i)=>'<div class="daily-program-section'+(i===index?' active':'')+'"><strong>Tramo '+(i+1)+' · puntos '+part.start+'–'+part.end+(i===index?' · HOY':' · pendiente de otra jornada')+'</strong><ul>'+part.items.map(p=>'<li>'+esc(p.point)+'</li>').join('')+'</ul></div>').join('');
 }

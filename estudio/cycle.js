@@ -408,8 +408,8 @@ function todayFocus(){
 }
 function todayFocusKey(){const f=todayFocus();return f?f.courseId+':'+f.topicId:null}
 function currentDailyChecks(){
- const scope=todayFocusKey();
- return scope?(data.dailyFocusChecks?.[today()]?.[scope]||{}):(data.dailyChecks?.[today()]||{});
+ const scope=todaySessionScope(),oldScope=todayFocusKey();
+ return scope?(data.dailyFocusChecks?.[today()]?.[scope]||((selectedFocusIndex()===0&&oldScope)?data.dailyFocusChecks?.[today()]?.[oldScope]:null)||{}):(data.dailyChecks?.[today()]||{});
 }
 function dailyCandidates(){
  const day=today(),focus=todayFocus();
@@ -501,12 +501,16 @@ function renderDaily(){
   const selected=mode===name;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',selected?'true':'false');
  }
  el('cycle-daily-start').value=start;
- el('cycle-daily-notes').value=data.dailyNotes?.[day]||'';
+ el('cycle-daily-notes').value=currentDailyNotes();
  const c=dailyCandidates();
  const breakDay=isVacation(day),examDay=isExam(day),outside=!within(day);
  const stopped=breakDay||examDay||outside;
  const phase=day<'2027-01-16'?'first':day<'2027-02-17'?'middle':'last';
- const stage=stopped?[]:makeDailyAgenda(mode,phase,c);
+ const selected=currentProgramChoice();
+ const official=selected?unitSyllabus(selected.courseId,selected.topicId):null;
+ const generated=(!stopped&&official)?makeProgramAgenda(mode,phase,selected):null;
+ const stage=stopped?[]:(generated||makeDailyAgenda(mode,phase,c));
+ renderProgramMap(stopped?null:selected);
  const allWork=stage.filter(x=>x.kind!=='pause');
  const net=allWork.reduce((sum,x)=>sum+x.min,0);
  const span=stage.reduce((sum,x)=>sum+x.min,0);
@@ -525,7 +529,7 @@ function renderDaily(){
  modeFull.disabled=stopped;modeLight.disabled=stopped;
  const notice=el('cycle-daily-notice');
  notice.hidden=!(stopped||!c.plans.length);
- notice.textContent=breakDay?'Vacaciones del 16 al 26 de enero: no hay tareas programadas.':examDay?'Reservamos la fecha para rendir; no se programan bloques de estudio.':outside?'El ciclo va desde el 3 de diciembre de 2026 hasta el 3 de marzo de 2027.':!c.plans.length?'No hay una unidad asignada en el calendario. Los bloques son de consolidación; elegí una unidad o agregá una tarea para estudiar contenido nuevo.':'';
+ notice.textContent=breakDay?'Vacaciones del 16 al 26 de enero: no hay tareas programadas.':examDay?'Reservamos la fecha para rendir; no se programan bloques de estudio.':outside?'El ciclo va desde el 3 de diciembre de 2026 hasta el 3 de marzo de 2027.':!c.plans.length?'No hay una unidad asignada en el calendario. Elegí una unidad arriba para generar el temario de estudio.':'';
  const agenda=[];
  let elapsed=0;
  for(const b of stage){
@@ -534,17 +538,19 @@ function renderDaily(){
   agenda.push('<div data-daily-timer-block="'+esc(b.key)+'" data-daily-timer-seconds="'+(b.min*60)+'" class="daily-step '+(isPause?'daily-step-break':'daily-step-work daily-step-'+b.kind)+(checked?' is-checked':'')+'">'+
    (isPause?'<span class="daily-step-break-icon" aria-hidden="true">☕</span>':'<label class="daily-step-check"><input type="checkbox" data-daily-check="'+esc(b.key)+'"'+(checked?' checked':'')+' aria-label="Completar '+esc(b.title)+'"><span aria-hidden="true"></span></label>')+
    '<div class="daily-step-body"><div class="daily-step-top"><span class="daily-step-time">'+time+'</span><span class="daily-step-duration">'+b.min+' min</span></div>'+
-   '<strong>'+esc(b.title)+'</strong><p>'+esc(b.desc)+'</p>'+(b.detail?'<small>'+esc(b.detail)+'</small>':'')+'</div></div>');
+   '<strong>'+esc(b.title)+'</strong><p>'+esc(b.desc)+'</p>'+(b.detail?'<small>'+esc(b.detail)+'</small>':'')+
+   (b.points?.length?'<ul class="daily-step-program-points">'+b.points.map(p=>'<li>'+esc(p.point)+'</li>').join('')+'</ul>':'')+'</div></div>');
  }
- el('cycle-daily-agenda').dataset.timerScope=day+'|'+mode+'|'+(todayFocusKey()||'plan');
+ el('cycle-daily-agenda').dataset.timerScope=day+'|'+mode+'|'+(todaySessionScope()||'plan')+'|'+(selected?'unit:'+selected.courseId+':'+selected.topicId+':tramo'+(selected.trancheIndex||0):'sin-unidad');
  el('cycle-daily-agenda').innerHTML=agenda.length?agenda.join(''):'<div class="cycle-empty">No hay bloques de estudio para completar hoy.</div>';
- const unique=[...new Map(c.plans.map(x=>[x.courseId+':'+x.topicId,x])).values()];
+ const source=selected?[{courseId:selected.courseId,topicId:selected.topicId}]:c.plans;
+ const unique=[...new Map(source.map(x=>[x.courseId+':'+x.topicId,x])).values()];
  el('cycle-daily-materials').innerHTML=unique.length?unique.map(s=>'<div class="daily-material-item"><strong>'+esc(unitShort(s))+'</strong><span>'+esc(materialState(s))+'</span></div>').join(''):'<p class="cycle-note">Los apuntes originales están organizados en Drive: Penal I y Penal II → resumenes. Seleccioná una unidad para ver cuál consultar.</p>';
  el('cycle-daily-review-list').innerHTML=c.reviewDue.length?c.reviewDue.slice(0,4).map(r=>'<div class="daily-review-item"><span>'+esc(topicLabel(r.courseId,r.topicId))+'</span><button type="button" data-review-done="'+esc(r.id)+'" class="daily-review-btn">Repasado ✓</button></div>').join(''):'<p class="cycle-note">Los repasos aparecerán acá después de registrar las unidades estudiadas.</p>';
- const labels=c.plans.map(s=>s.courseId===PENAL?.courseId?'Penal I':s.courseId===PENAL2?.courseId?'Penal II':courseLabel(s.courseId));
+ const labels=source.map(s=>s.courseId===PENAL?.courseId?'Penal I':s.courseId===PENAL2?.courseId?'Penal II':courseLabel(s.courseId));
  const courses=[...new Set(labels)];
  const focusText=courses.length?courses.join(' + '):'Consolidación y recuperación';
- if(!stopped)el('cycle-daily-subtitle').textContent=focusText+' · inicio '+start+' · '+(mode==='light'?'90':'210')+' min efectivos + pausas';
+ if(!stopped)el('cycle-daily-subtitle').textContent=(selected?topicLabel(selected.courseId,selected.topicId)+' · tramo '+((Number(selected.trancheIndex)||0)+1):focusText)+' · '+start+' · '+(mode==='light'?'90':'210')+' min efectivos + pausas';
 }
 
 function renderHome(){
@@ -723,12 +729,14 @@ el('cycle-plan-form').addEventListener('submit',e=>{
  persist();renderAll();
 });
 el('cycle-today-course').addEventListener('change',()=>fillTodayUnitOptions());
+el('cycle-today-topic').addEventListener('change',()=>fillTodayTrancheOptions(0));
 el('cycle-today-apply').addEventListener('click',()=>{
  const cid=el('cycle-today-course').value,tid=el('cycle-today-topic').value;
  if(!allowedStudyDay(today())||!topic(cid,tid))return;
  if(course(cid)?.exam&&today()>=course(cid).exam){alert('El examen de esta materia ya pasó.');return;}
  if(!data.dailyFocus)data.dailyFocus={};
- data.dailyFocus[today()]={courseId:cid,topicId:tid};
+ const trancheIndex=Number(el('cycle-today-tranche').value)||0;
+ data.dailyFocus[today()]={courseId:cid,topicId:tid,trancheIndex};
  persist();renderAll();
 });
 el('cycle-today-restore').addEventListener('click',()=>{
@@ -737,7 +745,12 @@ el('cycle-today-restore').addEventListener('click',()=>{
 });
 el('cycle-daily-notes').addEventListener('input',event=>{
  if(!data.dailyNotes)data.dailyNotes={};
- data.dailyNotes[today()]=String(event.target.value||'').slice(0,1800);
+ const scope=todaySessionScope(),note=String(event.target.value||'').slice(0,1800);
+ if(scope){
+  if(!data.dailyFocusNotes)data.dailyFocusNotes={};
+  if(!data.dailyFocusNotes[today()])data.dailyFocusNotes[today()]={};
+  data.dailyFocusNotes[today()][scope]=note;
+ }else data.dailyNotes[today()]=note;
  const ok=persist();
  el('cycle-daily-notes-status').textContent=ok?'Guardado automáticamente.':'No se pudo guardar.';
 });
@@ -767,7 +780,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.matches('input[data-daily-check]')){
-  const date=today(),focusKey=todayFocusKey();
+  const date=today(),focusKey=todaySessionScope();
   if(focusKey){
    if(!data.dailyFocusChecks)data.dailyFocusChecks={};
    if(!data.dailyFocusChecks[date])data.dailyFocusChecks[date]={};

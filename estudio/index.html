@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css?v=20261123-1">
   <link rel="stylesheet" href="lifestyle.css?v=20261123-3">
   <link rel="stylesheet" href="cycle.css?v=20261203-6">
-  <link rel="stylesheet" href="daily.css?v=20261209-3">
+  <link rel="stylesheet" href="daily.css?v=20261210-1">
 </head>
 <body>
   <div class="app-shell">
@@ -70,10 +70,20 @@
             <div class="daily-focus-fields">
               <label for="cycle-today-course">Materia<select id="cycle-today-course" aria-label="Materia para hoy"></select></label>
               <label for="cycle-today-topic">Unidad<select id="cycle-today-topic" aria-label="Unidad para estudiar hoy"></select></label>
+              <label for="cycle-today-tranche" class="daily-tranche-label">Tramo del programa<select id="cycle-today-tranche" aria-label="Tramo del programa para estudiar hoy"></select></label>
               <button type="button" id="cycle-today-apply" class="cycle-primary">Usar esta unidad hoy</button>
               <button type="button" id="cycle-today-restore" class="cycle-secondary">Volver al plan original</button>
             </div>
             <p id="cycle-today-choice-status" class="daily-focus-status" aria-live="polite"></p>
+          </section>
+          <section id="cycle-daily-program-map" class="daily-program-map" aria-label="Puntos del programa para hoy">
+            <div class="daily-program-header">
+              <div><p class="cycle-eyebrow">Programa oficial de cátedra · 2026</p><h3 id="cycle-daily-program-heading">Temas de la jornada</h3><p id="cycle-daily-program-caption">Los puntos seleccionados serán el contenido de tus bloques.</p></div>
+              <span id="cycle-daily-program-progress" class="daily-program-count"></span>
+            </div>
+            <div id="cycle-daily-program-points" class="daily-program-points"></div>
+            <details id="cycle-daily-program-full" class="daily-program-full"><summary>Ver todos los tramos de esta unidad</summary><div id="cycle-daily-program-all"></div></details>
+            <p class="daily-program-disclaimer">Temario transcripto de los programas UDA 2026. Las referencias legales del programa pueden ser históricas: contrastá artículos y leyes con fuentes oficiales vigentes.</p>
           </section>
 
           <div class="daily-overview">
@@ -423,7 +433,8 @@
   </div>
   <script src="penal-program-2026.js?v=20261203-1"></script>
   <script src="penal2-program-2026.js?v=20261203-1"></script>
-  <script src="cycle.js?v=20261209-1"></script>
+  <script src="official-unit-sections-2026.js?v=20261210-1"></script>
+  <script src="cycle.js?v=20261210-1"></script>
   <script src="daily-tools.js?v=20261209-2"></script>
   <script src="lifestyle.js?v=20261123-3"></script>
 </body>

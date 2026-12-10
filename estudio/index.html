@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css?v=20261123-1">
   <link rel="stylesheet" href="lifestyle.css?v=20261123-3">
   <link rel="stylesheet" href="cycle.css?v=20261203-6">
-  <link rel="stylesheet" href="daily.css?v=20261203-3">
+  <link rel="stylesheet" href="daily.css?v=20261209-1">
 </head>
 <body>
   <div class="app-shell">
@@ -65,6 +65,17 @@
             </div>
           </div>
 
+          <section class="daily-focus-box" aria-label="Elegir la unidad de estudio de hoy">
+            <div class="daily-focus-copy"><p class="cycle-eyebrow">Personalizá este día</p><h3>¿Qué unidad vas a estudiar hoy?</h3><p>Podés adelantar una unidad de Penal I o Penal II. Esto cambia la agenda de Hoy, sin borrar las tareas del calendario.</p></div>
+            <div class="daily-focus-fields">
+              <label for="cycle-today-course">Materia<select id="cycle-today-course" aria-label="Materia para hoy"></select></label>
+              <label for="cycle-today-topic">Unidad<select id="cycle-today-topic" aria-label="Unidad para estudiar hoy"></select></label>
+              <button type="button" id="cycle-today-apply" class="cycle-primary">Usar esta unidad hoy</button>
+              <button type="button" id="cycle-today-restore" class="cycle-secondary">Volver al plan original</button>
+            </div>
+            <p id="cycle-today-choice-status" class="daily-focus-status" aria-live="polite"></p>
+          </section>
+
           <div class="daily-overview">
             <div><small>Estudio efectivo</small><strong id="cycle-daily-net">3 h 30 min</strong></div>
             <div><small>Con pausas</small><strong id="cycle-daily-span">3 h 50 min</strong></div>
@@ -79,6 +90,7 @@
                 <div><p class="cycle-eyebrow">Orden recomendado</p><h3>Agenda de hoy</h3></div>
                 <span class="daily-small-note">Marcá cada bloque al terminarlo</span>
               </div>
+              <div class="daily-timer-guide"><span aria-hidden="true">⏱</span> Cada bloque tiene su propio cronómetro. Se puede pausar, reanudar o reiniciar; seguirá contando aunque cambies de pestaña.</div>
               <div id="cycle-daily-agenda" class="daily-agenda" aria-label="Bloques horarios de estudio"></div>
               <div class="daily-notebook">
                 <label for="cycle-daily-notes">Dudas y errores de hoy</label>
@@ -94,6 +106,21 @@
                 <div id="cycle-today-list" class="cycle-today-list"></div>
                 <p class="daily-panel-tip">Esta lista muestra las unidades asignadas y sus minutos estimados originalmente. La agenda de la izquierda suma comprensión, práctica y repasos hasta completar la jornada. Marcá la unidad al estudiarla para activar los próximos repasos.</p>
                 <button class="cycle-secondary" type="button" data-cycle-jump="calendario">Modificar calendario</button>
+              </article>
+              <article class="daily-panel daily-music-panel">
+                <p class="cycle-eyebrow">Música para concentrarte</p>
+                <h3><span aria-hidden="true">♫</span> Spotify</h3>
+                <p class="daily-music-note">Reproducí desde Spotify mientras estudiás. Podés elegir una canción, un álbum o una playlist.</p>
+                <div class="daily-spotify-frame">
+                  <iframe id="cycle-spotify-frame" title="Reproductor de Spotify" src="https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                </div>
+                <form id="cycle-spotify-form" class="daily-music-form">
+                  <label for="cycle-spotify-url">Enlace de Spotify</label>
+                  <input id="cycle-spotify-url" type="url" autocomplete="off" placeholder="https://open.spotify.com/track/..." aria-describedby="cycle-spotify-status">
+                  <div class="daily-music-buttons"><button type="submit" class="cycle-primary">Guardar canción o playlist</button><button type="button" id="cycle-spotify-default" class="cycle-secondary">Deep Focus</button></div>
+                </form>
+                <p id="cycle-spotify-status" class="daily-music-status" aria-live="polite">Playlist inicial: Deep Focus. La música se inicia desde el reproductor, no automáticamente con el cronómetro.</p>
+                <a id="cycle-spotify-open" class="daily-music-link" href="https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ" rel="noopener noreferrer" target="_blank">Abrir en Spotify ↗</a>
               </article>
               <article class="daily-panel">
                 <p class="cycle-eyebrow">Deudas de memoria</p>
@@ -396,7 +423,7 @@
   </div>
   <script src="penal-program-2026.js?v=20261203-1"></script>
   <script src="penal2-program-2026.js?v=20261203-1"></script>
-  <script src="cycle.js?v=20261203-9"></script>
+  <script src="cycle.js?v=20261209-1"></script>
   <script src="lifestyle.js?v=20261123-3"></script>
 </body>
 </html>

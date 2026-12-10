@@ -163,3 +163,6 @@
 @media(max-width:1100px){.daily-focus-box{grid-template-columns:1fr}.daily-sidebar .daily-music-panel{grid-column:2}.daily-sidebar .daily-panel:nth-child(3){grid-column:1}}
 @media(max-width:760px){.daily-focus-box{padding:16px;grid-template-columns:1fr}.daily-sidebar .daily-music-panel,.daily-sidebar .daily-panel:nth-child(3){grid-column:1}.daily-focus-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:470px){.daily-focus-fields{grid-template-columns:1fr}.daily-timer-clock{font-size:21px}.daily-timer-controls{gap:6px}}
+
+.daily-timer-music{border:1px solid #355b53;border-radius:9px;background:#143b32;color:#b4e6d0;padding:8px 12px;font-size:12px;font-weight:850;cursor:pointer}
+.daily-timer-music:hover{background:#1e4a40}

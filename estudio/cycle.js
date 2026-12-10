@@ -4,6 +4,7 @@
 const KEY='nico-hub-study-cycle-v1';
 const PENAL=window.NICO_PENAL_PROGRAM_2026;
 const PENAL2=window.NICO_PENAL2_PROGRAM_2026;
+const PROGRAM_SECTIONS=window.NICO_OFFICIAL_UNIT_SECTIONS||{};
 const EXAM_DATE='2027-02-16';
 const EXAM2_DATE='2027-03-03';
 const BREAK_START='2027-01-16',BREAK_END='2027-01-26';
@@ -304,6 +305,103 @@ function materialState(s){
  return 'Revisá la bibliografía y el apunte de esta materia';
 }
 function unitShort(s){return s?courseLabel(s.courseId)+' · '+topicLabel(s.courseId,s.topicId):'Sin tema asignado'}
+// Extract only points printed in the two official UDA 2026 programs.
+// The program contains historic references; this planner does not certify current law.
+function unitSyllabus(cid,tid){return PROGRAM_SECTIONS?.[cid]?.[tid]||null}
+function unitTranches(cid,tid){return unitSyllabus(cid,tid)?.tranches||[]}
+function selectedFocusIndex(){return Math.max(0,Number(todayFocus()?.trancheIndex)||0)}
+function currentProgramChoice(){
+ const f=todayFocus();
+ if(f)return {...f,trancheIndex:Math.min(selectedFocusIndex(),Math.max(0,unitTranches(f.courseId,f.topicId).length-1))};
+ const session=sortSessions(data.sessions.filter(s=>s.date===today()&&s.type==='Estudio'))[0]||null;
+ return session?{courseId:session.courseId,topicId:session.topicId,trancheIndex:0}:null;
+}
+function todaySessionScope(){
+ const c=todayFocus();
+ return c?c.courseId+':'+c.topicId+':tramo'+selectedFocusIndex():null;
+}
+function currentDailyNotes(){
+ const scope=todaySessionScope();
+ return scope?(data.dailyFocusNotes?.[today()]?.[scope]||''):(data.dailyNotes?.[today()]||'');
+}
+function programPointsLine(points){
+ return points.map(x=>x.point).join(' · ');
+}
+function makeProgramAgenda(mode,phase,choice){
+ const unit=unitSyllabus(choice.courseId,choice.topicId),tranches=unit?.tranches||[];
+ if(!tranches.length)return null;
+ const tranche=tranches[Math.min(Math.max(0,Number(choice.trancheIndex)||0),tranches.length-1)];
+ if(!tranche?.items?.length)return null;
+ const points=tranche.items,split=Math.ceil(points.length/2);
+ const one=points.slice(0,split),two=points.slice(split);
+ const second=two.length?two:one;
+ const label=courseLabel(choice.courseId)+' · '+topicLabel(choice.courseId,choice.topicId);
+ const steps=[];
+ const add=(key,kind,min,title,desc,detail,items)=>steps.push({key,kind,min,title,desc,detail,points:items||[]});
+ const pause=(key)=>steps.push({key,kind:'pause',min:10,title:'Descanso',desc:'Caminá, hidratate y despejá la mente. No hace falta marcarlo como estudiado.'});
+ const last=tranches.length>1?'Es el tramo '+(Number(choice.trancheIndex||0)+1)+' de '+tranches.length+'; los restantes quedan para otras sesiones.':'Esta unidad tiene un solo tramo en el programa.';
+ const initial='Sin mirar el apunte: ¿qué podés explicar sobre los temas que vas a estudiar hoy?';
+ const oral='Explicá oralmente cada punto del tramo, con terminología jurídica; diferenciá conceptos relacionados y fundamentá con el material y la norma que corresponda.';
+ const practiceCase=choice.courseId===PENAL2?.courseId?PENAL2?.practiceCases?.find(x=>x.unit===unit.roman):null;
+ const exercise=practiceCase?'La cátedra incluye «'+practiceCase.topic+'» ('+practiceCase.details+'). Analizalo después de estudiar los puntos relacionados.':oral;
+ if(mode==='light'){
+  add('lr','review',15,'Activación de la unidad',label,initial,one);
+  add('ls','new',40,'Programa: lectura y comprensión',label+' · puntos '+tranche.start+'–'+tranche.end, 'Leé los puntos de este tramo en el orden de la cátedra. '+last,points);
+  pause('lp');
+  add('lpra','practice',20,'Recuperación y oral',label,exercise,points.slice(0,Math.min(3,points.length)));
+  add('lc','review',15,'Corregir y registrar errores',label,'Cerrá el apunte, comprobá errores y anotá qué cuestiones no pudiste explicar. '+last,points.slice(-2));
+  return steps;
+ }
+ if(phase==='first'){
+  add('r1','review',25,'Diagnóstico y lectura del temario',label,'Ubicá los conceptos centrales de los puntos elegidos; probá recordarlos antes de leer. '+last,one);
+  add('n1','new',55,'Programa · bloque de estudio 1',label+' · primera mitad del tramo', 'Estudiá cada punto del programa en orden; definí conceptos y requisitos, sin copiar párrafos extensos.',one);
+  pause('p1');
+  add('n2','new',55,'Programa · bloque de estudio 2',label+' · segunda mitad del tramo', 'Completá estos puntos: identificá semejanzas, diferencias y, cuando corresponda, la norma aplicable.',second);
+  pause('p2');
+  add('p3','practice',45,'Práctica oral y aplicación',label,exercise,points);
+  add('r2','review',30,'Repaso activo y autocorrección',label,'Explicá los puntos sin mirar, corregí errores y anotá lo que requiere refuerzo. '+last,points.slice(-3));
+ }else if(phase==='middle'){
+  add('r1','review',45,'Recuperación de conocimientos',label+' · primera mitad',initial+' Verificá conceptos y requisitos.',one);
+  add('r3','review',45,'Repaso comparativo',label+' · segunda mitad','Explicá los puntos, encontrá diferencias y corregí las omisiones.',second);
+  pause('p1');
+  add('n1','new',60,'Completar vacíos del programa',label,'Estudiá o profundizá los puntos que todavía no puedas desarrollar sin ayuda. '+last,points);
+  pause('p2');
+  add('p3','practice',60,'Simulacro oral con corrección',label,exercise+' Cronometrá una exposición y cotejala con el temario.',points);
+ }else{
+  add('r1','review',50,'Repaso intensivo · primera mitad',label,'Desarrollá estos puntos sin consultar los apuntes y después verificá detalles.',one);
+  add('n1','new',20,'Corregir un concepto difícil',label,'Elegí de este tramo la cuestión que no podés explicar y consultá su fuente exacta.',one);
+  pause('p1');
+  add('r3','review',50,'Repaso intensivo · segunda mitad',label,'Compará figuras o institutos y justificá los elementos que exige cada uno.',second);
+  pause('p2');
+  add('p3','practice',45,'Caso y argumentación',label,exercise,points);
+  add('p4','practice',45,'Exposición oral y errores',label,'Explicá lo que estudiaste, corregí confusiones y registrá qué corresponde repasar. '+last,points.slice(-3));
+ }
+ return steps;
+}
+function renderProgramMap(choice){
+ const box=el('cycle-daily-program-map');
+ if(!choice||!allowedStudyDay(today())){
+  box.hidden=true;return;
+ }
+ const syllabus=unitSyllabus(choice.courseId,choice.topicId);
+ if(!syllabus?.tranches?.length){box.hidden=true;return}
+ box.hidden=false;
+ const tranches=syllabus.tranches,index=Math.max(0,Math.min(tranches.length-1,Number(choice.trancheIndex)||0));
+ const current=tranches[index];
+ el('cycle-daily-program-heading').textContent=topicLabel(choice.courseId,choice.topicId);
+ el('cycle-daily-program-progress').textContent='Tramo '+(index+1)+' de '+tranches.length;
+ el('cycle-daily-program-caption').textContent=courseLabel(choice.courseId)+' · puntos '+current.start+'–'+current.end+' del temario · '+current.items.length+' puntos para esta jornada.';
+ el('cycle-daily-program-points').innerHTML=current.items.map(x=>'<div class="daily-program-point"><span>'+esc(x.section)+'</span><strong>'+esc(x.point)+'</strong></div>').join('');
+ el('cycle-daily-program-full').hidden=tranches.length===1;
+ el('cycle-daily-program-all').innerHTML=tranches.map((part,i)=>'<div class="daily-program-section'+(i===index?' active':'')+'"><strong>Tramo '+(i+1)+' · puntos '+part.start+'–'+part.end+(i===index?' · HOY':' · pendiente de otra jornada')+'</strong><ul>'+part.items.map(p=>'<li>'+esc(p.point)+'</li>').join('')+'</ul></div>').join('');
+}
+function fillTodayTrancheOptions(preferred){
+ const cid=el('cycle-today-course').value,tid=el('cycle-today-topic').value,field=el('cycle-today-tranche');
+ const tranches=unitTranches(cid,tid);
+ field.innerHTML=tranches.map((part,i)=>'<option value="'+i+'">Tramo '+(i+1)+' de '+tranches.length+' · puntos '+part.start+'–'+part.end+'</option>').join('');
+ field.value=String(Math.min(tranches.length-1,Math.max(0,Number(preferred)||0)));
+ field.disabled=tranches.length<=1||!allowedStudyDay(today());
+}
 function todayFocus(){
  const choice=data.dailyFocus?.[today()];
  return choice&&topic(choice.courseId,choice.topicId)?choice:null;
@@ -324,24 +422,26 @@ function dailyCandidates(){
  return {plans,realPlans,manualFocus:synthetic,newOnes:plans.filter(s=>s.type==='Estudio'),reviews:plans.filter(s=>s.type==='Repaso'),practice:plans.filter(s=>s.type==='Caso práctico'||s.type==='Práctica oral'),reviewDue,recent};
 }
 function fillTodayUnitOptions(preferred){
- const courseId=el('cycle-today-course').value,c=course(courseId),input=el('cycle-today-topic');
- const previous=preferred||input.value;
- input.innerHTML=(c?.topics||[]).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>').join('');
- input.value=c?.topics.some(t=>t.id===previous)?previous:(c?.topics[0]?.id||'');
+ const cid=el('cycle-today-course').value,c=course(cid),field=el('cycle-today-topic');
+ const old=preferred||field.value;
+ field.innerHTML=(c?.topics||[]).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+'</option>').join('');
+ field.value=c?.topics.some(t=>t.id===old)?old:(c?.topics[0]?.id||'');
+ fillTodayTrancheOptions(0);
 }
 function renderTodayFocusPicker(){
- const input=el('cycle-today-course'),focus=todayFocus(),old=input.value;
- const choices=data.courses.filter(c=>c.topics?.length&&(c.exam>today()||!c.exam));
- input.innerHTML=choices.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
- const planned=data.sessions.find(s=>s.date===today()&&s.type==='Estudio'&&choices.some(c=>c.id===s.courseId));
- const preferred=focus?.courseId||((old&&choices.some(c=>c.id===old))?old:(planned?.courseId||choices[0]?.id));
- input.value=preferred||'';
+ const field=el('cycle-today-course'),focus=todayFocus(),old=field.value;
+ const choices=data.courses.filter(c=>c.topics?.length&&(!c.exam||c.exam>today()));
+ field.innerHTML=choices.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+ const planned=sortSessions(data.sessions.filter(s=>s.date===today()&&s.type==='Estudio'&&choices.some(c=>c.id===s.courseId)))[0];
+ const selected=focus?.courseId||((old&&choices.some(c=>c.id===old))?old:(planned?.courseId||choices[0]?.id));
+ field.value=selected||'';
  fillTodayUnitOptions(focus?.topicId||planned?.topicId);
- const stopped=!allowedStudyDay(today());
- input.disabled=stopped;el('cycle-today-topic').disabled=stopped;
- el('cycle-today-apply').disabled=stopped||!input.value;
- el('cycle-today-restore').disabled=stopped||!focus;
- el('cycle-today-choice-status').textContent=stopped?'Las vacaciones y los días de examen están reservados.':focus?'Unidad elegida: '+courseLabel(focus.courseId)+' · '+topicLabel(focus.courseId,focus.topicId)+'. El resto del calendario no cambió.':'Se usa la unidad programada en el calendario. Podés elegir otra, incluso una más avanzada.';
+ fillTodayTrancheOptions(focus?.trancheIndex||0);
+ const blocked=!allowedStudyDay(today());
+ field.disabled=blocked;el('cycle-today-topic').disabled=blocked;
+ el('cycle-today-apply').disabled=blocked||!field.value;
+ el('cycle-today-restore').disabled=blocked||!focus;
+ el('cycle-today-choice-status').textContent=blocked?'Las vacaciones y los exámenes están reservados.':focus?'Plan personalizado: '+courseLabel(focus.courseId)+' · '+topicLabel(focus.courseId,focus.topicId)+'. Tramo '+((Number(focus.trancheIndex)||0)+1)+'; las actividades y los cronómetros corresponden a esos puntos.':'Se usa la unidad programada. Elegí otra y se regenerará el plan entero con los puntos del programa de cátedra.';
 }
 function makeDailyAgenda(mode,phase,c){
  const first=c.newOnes[0]||null,second=c.newOnes[1]||c.newOnes[0]||null;
